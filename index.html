@@ -1,0 +1,2346 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DaltexIT — Digital Check Scanner Diagnostics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* ============ THEME TOKENS ============ */
+:root{
+  --bg:#f5f7fb; --bg-elev:#ffffff; --bg-soft:#eef2f8;
+  --text:#0f172a; --text-soft:#475569; --text-muted:#94a3b8;
+  --border:#e2e8f0; --border-strong:#cbd5e1;
+  --primary:#0f2a4a; --primary-2:#1e3a6b; --accent:#2563eb; --accent-2:#3b82f6;
+  --success:#10b981; --warn:#f59e0b; --danger:#ef4444; --info:#0ea5e9;
+  --shadow:0 1px 2px rgba(15,23,42,.06), 0 8px 24px rgba(15,23,42,.06);
+  --shadow-lg:0 10px 30px rgba(15,23,42,.12);
+  --radius:12px; --radius-sm:8px; --radius-lg:16px;
+  --font-en:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  --font-ar:'Cairo','Tajawal',system-ui,sans-serif;
+  --sidebar-w:260px;
+  --header-h:64px;
+}
+[data-theme="dark"]{
+  --bg:#0b1220; --bg-elev:#111a2e; --bg-soft:#0f1a30;
+  --text:#e5edf7; --text-soft:#a9b6cc; --text-muted:#6b7a94;
+  --border:#1f2b44; --border-strong:#2b3a5c;
+  --primary:#1e3a6b; --primary-2:#2b4a85; --accent:#3b82f6; --accent-2:#60a5fa;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  --shadow-lg:0 10px 30px rgba(0,0,0,.55);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--font-en);font-size:14px;line-height:1.5}
+html[dir="rtl"] body{font-family:var(--font-ar)}
+a{color:var(--accent);text-decoration:none}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:14px;color:var(--text)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+::selection{background:var(--accent);color:#fff}
+
+/* ============ LAYOUT ============ */
+.app{display:flex;min-height:100vh}
+.sidebar{
+  width:var(--sidebar-w);background:linear-gradient(180deg,var(--primary) 0%,var(--primary-2) 100%);
+  color:#e5edf7;position:fixed;inset-inline-start:0;top:0;bottom:0;
+  display:flex;flex-direction:column;z-index:50;transition:transform .25s ease;
+}
+.sidebar .brand{display:flex;align-items:center;gap:10px;padding:18px 18px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sidebar .brand .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#3b82f6,#0ea5e9);display:grid;place-items:center;color:#fff;font-weight:800}
+.sidebar .brand .title{font-weight:800;letter-spacing:.3px}
+.sidebar .brand .sub{font-size:11px;opacity:.7}
+.nav{flex:1;padding:12px 10px;overflow:auto}
+.nav .section-title{font-size:11px;text-transform:uppercase;letter-spacing:1px;opacity:.55;padding:14px 12px 6px}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#cfd8ea;font-weight:500;margin-bottom:2px;transition:all .15s}
+.nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav a.active{background:rgba(59,130,246,.22);color:#fff;box-shadow:inset 0 0 0 1px rgba(59,130,246,.35)}
+.nav a svg{width:18px;height:18px;flex-shrink:0}
+.sidebar .foot{padding:12px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;opacity:.7}
+
+.main{flex:1;margin-inline-start:var(--sidebar-w);min-width:0}
+.header{
+  position:sticky;top:0;z-index:40;background:var(--bg-elev);border-bottom:1px solid var(--border);
+  height:var(--header-h);display:flex;align-items:center;gap:12px;padding:0 20px;
+}
+.header .menu-btn{display:none;width:40px;height:40px;border-radius:10px;background:var(--bg-soft);align-items:center;justify-content:center}
+.header .search{flex:1;max-width:520px;position:relative}
+.header .search input{width:100%;height:40px;padding:0 14px 0 40px;border-radius:10px;border:1px solid var(--border);background:var(--bg-soft);color:var(--text)}
+html[dir="rtl"] .header .search input{padding:0 40px 0 14px}
+.header .search svg{position:absolute;inset-inline-start:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--text-muted)}
+.header .search .kbd{position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--text-muted);background:var(--bg-elev);border:1px solid var(--border);padding:2px 6px;border-radius:6px}
+.header .actions{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+.icon-btn{width:40px;height:40px;border-radius:10px;background:var(--bg-soft);display:grid;place-items:center;color:var(--text);border:1px solid var(--border);transition:all .15s}
+.icon-btn:hover{background:var(--bg);border-color:var(--border-strong)}
+.icon-btn svg{width:18px;height:18px}
+.lang-btn{height:40px;padding:0 12px;border-radius:10px;background:var(--bg-soft);border:1px solid var(--border);font-weight:600;display:flex;align-items:center;gap:6px}
+.lang-btn:hover{background:var(--bg);border-color:var(--border-strong)}
+
+.content{padding:22px;max-width:1600px;margin:0 auto}
+.page-title{display:flex;align-items:center;gap:10px;margin:4px 0 18px}
+.page-title h1{font-size:22px;margin:0;font-weight:700}
+.page-title .sub{color:var(--text-soft);font-size:13px}
+.page-title .spacer{flex:1}
+
+/* ============ COMPONENTS ============ */
+.card{background:var(--bg-elev);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card .card-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.card .card-head h3{margin:0;font-size:15px;font-weight:700}
+.card .card-body{padding:16px}
+.grid{display:grid;gap:16px}
+.grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){.grid.cols-4{grid-template-columns:repeat(2,1fr)}.grid.cols-3{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.grid.cols-4,.grid.cols-3,.grid.cols-2{grid-template-columns:1fr}}
+
+.kpi{padding:16px;border-radius:var(--radius);background:var(--bg-elev);border:1px solid var(--border);display:flex;gap:12px;align-items:center;box-shadow:var(--shadow)}
+.kpi .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;flex-shrink:0}
+.kpi .ic svg{width:22px;height:22px}
+.kpi .v{font-size:22px;font-weight:800}
+.kpi .l{font-size:12px;color:var(--text-soft);text-transform:uppercase;letter-spacing:.5px}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;font-weight:600;font-size:13px;transition:all .15s;border:1px solid transparent;white-space:nowrap}
+.btn svg{width:16px;height:16px}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-2)}
+.btn-ghost{background:var(--bg-soft);color:var(--text);border-color:var(--border)}
+.btn-ghost:hover{background:var(--bg);border-color:var(--border-strong)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{filter:brightness(1.05)}
+.btn-success{background:var(--success);color:#fff}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:8px}
+
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid transparent}
+.badge.pending{background:#fef3c7;color:#92400e;border-color:#fde68a}
+.badge.under{background:#dbeafe;color:#1e40af;border-color:#bfdbfe}
+.badge.waiting{background:#ede9fe;color:#5b21b6;border-color:#ddd6fe}
+.badge.repaired{background:#d1fae5;color:#065f46;border-color:#a7f3d0}
+.badge.replaced{background:#cffafe;color:#155e75;border-color:#a5f3fc}
+.badge.unrepairable{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+.badge.low{background:#d1fae5;color:#065f46}
+.badge.medium{background:#fef3c7;color:#92400e}
+.badge.high{background:#fed7aa;color:#9a3412}
+.badge.critical{background:#fee2e2;color:#991b1b}
+[data-theme="dark"] .badge.pending{background:#3b2f14;color:#fcd34d;border-color:#78571a}
+[data-theme="dark"] .badge.under{background:#1e3a5f;color:#93c5fd;border-color:#1e40af}
+[data-theme="dark"] .badge.waiting{background:#2e1f52;color:#c4b5fd;border-color:#5b21b6}
+[data-theme="dark"] .badge.repaired{background:#0f3a2a;color:#6ee7b7;border-color:#065f46}
+[data-theme="dark"] .badge.replaced{background:#0f3444;color:#67e8f9;border-color:#155e75}
+[data-theme="dark"] .badge.unrepairable{background:#4a1414;color:#fca5a5;border-color:#991b1b}
+
+.table-wrap{overflow:auto;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-elev)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--bg-soft);text-align:start;padding:10px 12px;font-weight:700;color:var(--text-soft);border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0}
+tbody td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--bg-soft)}
+.table-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.table-toolbar .search-input{flex:1;min-width:200px;height:38px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elev);color:var(--text)}
+.table-toolbar select,.table-toolbar input[type="date"]{height:38px;padding:0 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elev);color:var(--text)}
+.pagination{display:flex;align-items:center;gap:8px;margin-top:12px;justify-content:flex-end;flex-wrap:wrap}
+.pagination .info{color:var(--text-soft);font-size:12px;margin-inline-end:auto}
+.pagination button{min-width:34px;height:34px;padding:0 10px;border-radius:8px;background:var(--bg-soft);border:1px solid var(--border);font-weight:600}
+.pagination button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pagination button:disabled{opacity:.5;cursor:not-allowed}
+
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.form-grid .full{grid-column:1/-1}
+@media(max-width:640px){.form-grid{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:12px;font-weight:600;color:var(--text-soft)}
+.field .req{color:var(--danger)}
+.field input,.field select,.field textarea{height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-elev);color:var(--text);width:100%}
+.field textarea{height:auto;min-height:80px;padding:10px 12px;resize:vertical}
+.field .err{color:var(--danger);font-size:12px;display:none}
+.field.invalid input,.field.invalid select,.field.invalid textarea{border-color:var(--danger)}
+.field.invalid .err{display:block}
+.chip-list{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg-soft);border:1px solid var(--border);font-size:12px}
+.chip button{color:var(--text-muted)}
+
+/* ============ MODAL / TOAST / DRAWER ============ */
+.modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.55);backdrop-filter:blur(3px);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-backdrop.open{display:flex}
+.modal{background:var(--bg-elev);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);width:100%;max-width:720px;max-height:90vh;display:flex;flex-direction:column;border:1px solid var(--border)}
+.modal .modal-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.modal .modal-head h3{margin:0;font-size:16px;font-weight:700}
+.modal .modal-head .close{margin-inline-start:auto;width:34px;height:34px;border-radius:8px;background:var(--bg-soft);display:grid;place-items:center}
+.modal .modal-body{padding:18px;overflow:auto}
+.modal .modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+.modal.wide{max-width:980px}
+
+.toast-wrap{position:fixed;inset-inline-end:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:200;pointer-events:none}
+.toast{background:var(--bg-elev);border:1px solid var(--border);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:10px;min-width:240px;pointer-events:auto;animation:slideIn .25s ease}
+.toast.success{border-inline-start:4px solid var(--success)}
+.toast.error{border-inline-start:4px solid var(--danger)}
+.toast.info{border-inline-start:4px solid var(--info)}
+.toast.warn{border-inline-start:4px solid var(--warn)}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:none;opacity:1}}
+html[dir="rtl"] @keyframes slideIn{from{transform:translateX(-20px);opacity:0}to{transform:none;opacity:1}}
+
+.drawer-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.45);z-index:90;display:none}
+.drawer-backdrop.open{display:block}
+.drawer{position:fixed;top:0;bottom:0;inset-inline-end:0;width:min(560px,100%);background:var(--bg-elev);border-inline-start:1px solid var(--border);box-shadow:var(--shadow-lg);z-index:91;transform:translateX(100%);transition:transform .25s ease;display:flex;flex-direction:column}
+html[dir="rtl"] .drawer{transform:translateX(-100%)}
+.drawer.open{transform:none}
+.drawer .drawer-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.drawer .drawer-head h3{margin:0;font-size:16px;font-weight:700}
+.drawer .drawer-head .close{margin-inline-start:auto;width:34px;height:34px;border-radius:8px;background:var(--bg-soft);display:grid;place-items:center}
+.drawer .drawer-body{padding:18px;overflow:auto;flex:1}
+
+.empty{padding:40px 20px;text-align:center;color:var(--text-soft)}
+.empty svg{width:64px;height:64px;opacity:.4;margin-bottom:10px}
+.empty h4{margin:6px 0;color:var(--text)}
+
+.timeline{position:relative;padding-inline-start:24px}
+.timeline::before{content:"";position:absolute;inset-inline-start:8px;top:4px;bottom:4px;width:2px;background:var(--border)}
+.timeline .item{position:relative;padding:8px 0 14px}
+.timeline .item::before{content:"";position:absolute;inset-inline-start:-20px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--bg-elev)}
+.timeline .item .t{font-size:11px;color:var(--text-muted)}
+.timeline .item .d{font-weight:600}
+
+/* ============ RESPONSIVE ============ */
+@media(max-width:900px){
+  .sidebar{transform:translateX(-100%)}
+  html[dir="rtl"] .sidebar{transform:translateX(100%)}
+  .sidebar.open{transform:none}
+  .main{margin-inline-start:0}
+  .header .menu-btn{display:flex}
+  .header .search .kbd{display:none}
+}
+
+/* ============ PRINT ============ */
+@media print{
+  .sidebar,.header,.no-print,.toast-wrap,.modal-backdrop,.drawer-backdrop,.drawer{display:none !important}
+  .main{margin:0}
+  .content{padding:0}
+  body{background:#fff;color:#000}
+  .card{box-shadow:none;border:1px solid #ccc;break-inside:avoid}
+  .print-header{display:block !important;padding:14px;border-bottom:2px solid #000;margin-bottom:14px}
+  table{font-size:12px}
+}
+.print-header{display:none}
+
+/* ============ UTILITIES ============ */
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--text-soft)}
+.small{font-size:12px}
+.mt-8{margin-top:8px}.mt-12{margin-top:12px}.mt-16{margin-top:16px}
+.mb-8{margin-bottom:8px}.mb-12{margin-bottom:12px}.mb-16{margin-bottom:16px}
+.text-center{text-align:center}
+.scroll-x{overflow:auto}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--bg-soft);border:1px solid var(--border);font-size:11px;margin:2px}
+.link-btn{color:var(--accent);font-weight:600;cursor:pointer;background:none;border:none;padding:0;font-size:13px}
+.link-btn:hover{text-decoration:underline}
+hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
+.suggest-box{background:linear-gradient(135deg,rgba(37,99,235,.08),rgba(14,165,233,.08));border:1px solid rgba(37,99,235,.25);border-radius:10px;padding:12px;margin-top:8px}
+.suggest-box h5{margin:0 0 6px;color:var(--accent)}
+.suggest-box ol{margin:0;padding-inline-start:20px}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">D</div>
+      <div>
+        <div class="title">DaltexIT</div>
+        <div class="sub" data-i18n="app.subtitle">Scanner Diagnostics Suite</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot">
+      <div data-i18n="app.version">Version 1.0</div>
+      <div class="small muted" id="storageInfo"></div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <header class="header">
+      <button class="menu-btn icon-btn" id="menuBtn" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="globalSearch" type="text" data-i18n-ph="global.search" />
+        <span class="kbd">/</span>
+      </div>
+      <div class="actions">
+        <button class="lang-btn" id="langBtn" title="Toggle language">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+          <span id="langLabel">العربية</span>
+        </button>
+        <button class="icon-btn" id="themeBtn" title="Toggle theme">
+          <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+        </button>
+        <button class="icon-btn" id="notifBtn" title="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>
+        </button>
+      </div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+
+<!-- ============ MODAL / TOAST / DRAWER ============ -->
+<div class="modal-backdrop" id="modalBackdrop"><div class="modal" id="modal"></div></div>
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer"></aside>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+/* =====================================================================
+   DALTEXIT — Single-file application
+   ===================================================================== */
+
+/* ================== 1. I18N DICTIONARY ================== */
+const I18N = {
+  en: {
+    "app.title":"DaltexIT","app.subtitle":"Scanner Diagnostics Suite","app.version":"Version 1.0",
+    "nav.dashboard":"Dashboard","nav.models":"Device Models","nav.faults":"Fault Types","nav.diagnosis":"Fault Diagnosis",
+    "nav.reports":"Inspection & Reports","nav.kb":"Knowledge Base","nav.parts":"Spare Parts","nav.maintenance":"Maintenance",
+    "nav.customers":"Customers / Banks","nav.technicians":"Technicians","nav.firmware":"Firmware & Drivers","nav.checklists":"Checklists",
+    "nav.audit":"Activity Log","nav.settings":"Settings",
+    "global.search":"Search serials, models, faults, error codes, articles…",
+    "common.add":"Add","common.edit":"Edit","common.delete":"Delete","common.save":"Save","common.cancel":"Cancel",
+    "common.close":"Close","common.search":"Search","common.filter":"Filter","common.export":"Export",
+    "common.import":"Import","common.reset":"Reset","common.yes":"Yes","common.no":"No","common.confirm":"Confirm",
+    "common.actions":"Actions","common.name":"Name","common.description":"Description","common.notes":"Notes",
+    "common.date":"Date","common.status":"Status","common.all":"All","common.none":"None","common.total":"Total",
+    "common.loading":"Loading…","common.noData":"No data yet","common.noResults":"No results match your filters",
+    "common.required":"This field is required","common.duplicate":"Duplicate value",
+    "common.rows":"Rows","common.page":"Page","common.of":"of",
+    "common.print":"Print","common.duplicateRecord":"Duplicate","common.view":"View",
+    "status.pending":"Pending","status.under":"Under Diagnosis","status.waiting":"Waiting for Parts",
+    "status.repaired":"Repaired","status.replaced":"Replaced","status.unrepairable":"Unrepairable",
+    "severity.low":"Low","severity.medium":"Medium","severity.high":"High","severity.critical":"Critical",
+    "cat.hardware":"Hardware","cat.software":"Software","cat.driver":"Driver","cat.comm":"Communication",
+    "cat.micr":"MICR Read","cat.image":"Image Quality","cat.paper":"Paper Jam / Feeder","cat.endorser":"Endorser / Printer",
+    "cat.power":"Power","cat.calibration":"Calibration","cat.firmware":"Firmware","cat.other":"Other",
+
+    "dash.title":"Dashboard","dash.sub":"Overview of scanners, faults and activity",
+    "dash.kpi.models":"Device Models","dash.kpi.faults":"Fault Types","dash.kpi.devices":"Diagnosed Devices",
+    "dash.kpi.faulty":"Currently Faulty","dash.kpi.resolved":"Resolved","dash.kpi.pending":"Pending",
+    "dash.chart.byModel":"Faults by Device Model","dash.chart.byType":"Faults by Fault Type",
+    "dash.chart.byStatus":"Status Distribution","dash.chart.overTime":"Faults Over Time",
+    "dash.topFaults":"Top 5 Most Frequent Faults","dash.topModels":"Top 5 Most Problematic Models",
+    "dash.recent":"Recent Activity","dash.quick":"Quick Actions",
+    "dash.addDiag":"Add Diagnosis","dash.addModel":"Add Model","dash.addFault":"Add Fault Type",
+
+    "models.title":"Device Models","models.sub":"Digital Check cheque scanners managed in the system",
+    "models.modelName":"Model Name","models.series":"Series / Family","models.manufacturer":"Manufacturer",
+    "models.scanSpeed":"Scan Speed (cpm)","models.interface":"Interface","models.features":"Supported Features",
+    "models.image":"Model Image","models.linked":"Linked Diagnoses","models.linkedFaults":"Linked Fault Types",
+    "models.linkedGuides":"Related Guides","models.detail":"Model Details","models.cascade":"This model has {n} linked diagnosis records. Delete them too?",
+
+    "faults.title":"Fault Types Registry","faults.sub":"Catalog of known faults per scanner model",
+    "faults.faultName":"Fault Name","faults.category":"Category","faults.applicable":"Applicable Models",
+    "faults.severity":"Severity","faults.symptoms":"Typical Symptoms",
+    "faults.filterCat":"Filter by Category","faults.filterModel":"Filter by Model","faults.filterSev":"Filter by Severity",
+
+    "diag.title":"Fault Diagnosis","diag.sub":"Record every faulty device in your workshop",
+    "diag.serial":"Serial Number","diag.model":"Device Model","diag.fault":"Fault Type","diag.errorCode":"Error / Exception Code",
+    "diag.bank":"Bank","diag.branch":"Branch","diag.customer":"Customer","diag.location":"Location",
+    "diag.dateReported":"Date Reported","diag.dateDiagnosed":"Date Diagnosed","diag.dateResolved":"Date Resolved",
+    "diag.technician":"Technician","diag.rootCause":"Root Cause","diag.action":"Action Taken","diag.parts":"Spare Parts Used",
+    "diag.attach":"Attachments (Photos)","diag.suggested":"Suggested Solution from Knowledge Base",
+    "diag.history":"Status History","diag.jobCard":"Job Card","diag.counters":"Counters",
+    "diag.warnDup":"A record with this serial number is already active (status ≠ Repaired/Replaced).",
+
+    "rep.title":"Inspection & Reports","rep.sub":"Powerful search, filtering and export",
+    "rep.searchSerial":"Search by Serial Number","rep.repeatFail":"⚠ Repeat failure detected on this serial",
+    "rep.summary":"Summary Report","rep.byModel":"Grouped by Model","rep.byFault":"Grouped by Fault",
+    "rep.byStatus":"Grouped by Status","rep.byMonth":"Grouped by Month",
+    "rep.exportXlsx":"Excel (.xlsx)","rep.exportCsv":"CSV","rep.exportJson":"JSON","rep.exportPrint":"Print / PDF",
+
+    "kb.title":"Technical Knowledge Base","kb.sub":"Troubleshooting articles and error code dictionary",
+    "kb.articleTitle":"Article Title","kb.relatedModel":"Related Models","kb.relatedFault":"Related Fault Type",
+    "kb.relatedError":"Related Error Code","kb.symptoms":"Symptoms","kb.causes":"Probable Causes",
+    "kb.steps":"Step-by-step Solution","kb.tools":"Required Tools / Parts","kb.warnings":"Warnings / Safety",
+    "kb.tags":"Tags","kb.difficulty":"Difficulty","kb.time":"Estimated Time","kb.addStep":"Add step",
+    "kb.errorDict":"Error Code Dictionary","kb.errorCode":"Error Code","kb.meaning":"Meaning","kb.fix":"Recommended Fix",
+
+    "parts.title":"Spare Parts Inventory","parts.partName":"Part Name","parts.partNo":"Part Number",
+    "parts.compat":"Compatible Models","parts.qty":"Quantity","parts.min":"Min. Stock","parts.loc":"Location",
+    "parts.lowStock":"⚠ Low stock",
+    "maint.title":"Maintenance Schedule","maint.task":"Task","maint.device":"Device / Location","maint.due":"Due Date",
+    "maint.overdue":"⚠ Overdue","maint.markDone":"Mark Done",
+    "cust.title":"Customers / Banks","cust.bank":"Bank","cust.branch":"Branch","cust.contact":"Contact Person",
+    "cust.phone":"Phone","cust.address":"Address","cust.devices":"Installed Devices",
+    "tech.title":"Technicians","tech.specialization":"Specialization","tech.jobs":"Jobs Completed",
+    "firm.title":"Firmware & Drivers","firm.version":"Version","firm.release":"Release Notes","firm.link":"Download / Notes","firm.install":"Installation Instructions",
+    "check.title":"Calibration & Cleaning Checklists","check.items":"Checklist Items","check.run":"Run Checklist",
+    "audit.title":"Activity Log","audit.sub":"Who changed what and when",
+    "audit.who":"Who","audit.what":"What","audit.when":"When","audit.target":"Target",
+
+    "settings.title":"Settings","settings.sub":"Language, theme, data and company info",
+    "settings.language":"Language","settings.theme":"Theme","settings.company":"Company Name","settings.logo":"Company Logo",
+    "settings.printHeader":"Print Header Text","settings.statusList":"Status List","settings.data":"Data Management",
+    "settings.backup":"Backup (JSON)","settings.restore":"Restore","settings.clear":"Clear Sample Data",
+    "settings.resetAll":"Reset All Data","settings.resetWarn":"This will delete ALL data. Continue?",
+    "settings.saved":"Settings saved","settings.restored":"Data restored successfully","settings.invalid":"Invalid backup file",
+
+    "toast.saved":"Saved successfully","toast.deleted":"Deleted successfully","toast.copied":"Record duplicated",
+    "toast.imported":"Data imported","toast.exported":"Export ready","toast.done":"Done",
+    "confirm.delete":"Delete this item? This cannot be undone.",
+    "confirm.cascade":"This item is linked to {n} records. Delete them too?",
+
+    "notif.title":"Notifications","notif.repeat":"Repeat failure on serial {s}","notif.lowStock":"Low stock: {p}",
+    "notif.overdue":"Overdue maintenance: {t}","notif.longPending":"Long-pending device: {s} ({d} days)",
+
+    "empty.models":"No device models yet. Add your first scanner model to get started.",
+    "empty.faults":"No fault types yet. Define faults to link with your models.",
+    "empty.diag":"No diagnosis records yet. Record your first faulty device.",
+    "empty.kb":"No knowledge base articles yet.",
+    "empty.parts":"No spare parts in inventory.",
+    "empty.maint":"No maintenance tasks scheduled.",
+    "empty.cust":"No customers or banks yet.",
+    "empty.tech":"No technicians registered.",
+    "empty.firm":"No firmware or driver entries.",
+    "empty.check":"No checklists defined.",
+    "empty.audit":"No activity yet."
+  },
+  ar: {
+    "app.title":"DaltexIT","app.subtitle":"منظومة تشخيص أجهزة المسح","app.version":"الإصدار 1.0",
+    "nav.dashboard":"لوحة التحكم","nav.models":"موديلات الأجهزة","nav.faults":"أنواع الأعطال","nav.diagnosis":"تشخيص الأعطال",
+    "nav.reports":"التقارير والفحص","nav.kb":"قاعدة المعرفة","nav.parts":"قطع الغيار","nav.maintenance":"الصيانة",
+    "nav.customers":"العملاء / البنوك","nav.technicians":"الفنيون","nav.firmware":"البرامج والتعريفات","nav.checklists":"قوائم الفحص",
+    "nav.audit":"سجل النشاط","nav.settings":"الإعدادات",
+    "global.search":"ابحث بالأرقام، الموديل، العطل، كود الخطأ، المقالات…",
+    "common.add":"إضافة","common.edit":"تعديل","common.delete":"حذف","common.save":"حفظ","common.cancel":"إلغاء",
+    "common.close":"إغلاق","common.search":"بحث","common.filter":"تصفية","common.export":"تصدير",
+    "common.import":"استيراد","common.reset":"إعادة تعيين","common.yes":"نعم","common.no":"لا","common.confirm":"تأكيد",
+    "common.actions":"الإجراءات","common.name":"الاسم","common.description":"الوصف","common.notes":"ملاحظات",
+    "common.date":"التاريخ","common.status":"الحالة","common.all":"الكل","common.none":"لا يوجد","common.total":"الإجمالي",
+    "common.loading":"جارٍ التحميل…","common.noData":"لا توجد بيانات بعد","common.noResults":"لا توجد نتائج مطابقة",
+    "common.required":"هذا الحقل مطلوب","common.duplicate":"قيمة مكررة",
+    "common.rows":"صفوف","common.page":"صفحة","common.of":"من",
+    "common.print":"طباعة","common.duplicateRecord":"تكرار","common.view":"عرض",
+
+    "status.pending":"قيد الانتظار","status.under":"قيد التشخيص","status.waiting":"بانتظار قطع الغيار",
+    "status.repaired":"تم الإصلاح","status.replaced":"تم الاستبدال","status.unrepairable":"غير قابل للإصلاح",
+    "severity.low":"منخفض","severity.medium":"متوسط","severity.high":"مرتفع","severity.critical":"حرج",
+    "cat.hardware":"عتاد","cat.software":"برمجيات","cat.driver":"تعريف","cat.comm":"اتصالات",
+    "cat.micr":"قراءة MICR","cat.image":"جودة الصورة","cat.paper":"انحشار الورق / وحدة التغذية","cat.endorser":"الطابعة / الخاتم",
+    "cat.power":"الطاقة","cat.calibration":"معايرة","cat.firmware":"البرامج الثابتة","cat.other":"أخرى",
+
+    "dash.title":"لوحة التحكم","dash.sub":"نظرة عامة على الأجهزة والأعطال والنشاط",
+    "dash.kpi.models":"موديلات الأجهزة","dash.kpi.faults":"أنواع الأعطال","dash.kpi.devices":"الأجهزة المشخّصة",
+    "dash.kpi.faulty":"أجهزة بها عطل حالياً","dash.kpi.resolved":"تم حلها","dash.kpi.pending":"قيد الانتظار",
+    "dash.chart.byModel":"الأعطال حسب الموديل","dash.chart.byType":"الأعطال حسب النوع",
+    "dash.chart.byStatus":"توزيع الحالات","dash.chart.overTime":"الأعطال عبر الزمن",
+    "dash.topFaults":"أكثر 5 أعطال تكراراً","dash.topModels":"أكثر 5 موديلات مشكلة",
+    "dash.recent":"آخر النشاطات","dash.quick":"إجراءات سريعة",
+    "dash.addDiag":"إضافة تشخيص","dash.addModel":"إضافة موديل","dash.addFault":"إضافة نوع عطل",
+
+    "models.title":"موديلات الأجهزة","models.sub":"أجهزة مسح الشيكات من Digital Check المُدارة",
+    "models.modelName":"اسم الموديل","models.series":"السلسلة / العائلة","models.manufacturer":"الشركة المصنعة",
+    "models.scanSpeed":"سرعة المسح (ش/د)","models.interface":"الواجهة","models.features":"المزايا المدعومة",
+    "models.image":"صورة الجهاز","models.linked":"التشخيصات المرتبطة","models.linkedFaults":"أنواع الأعطال المرتبطة",
+    "models.linkedGuides":"الأدلة المرتبطة","models.detail":"تفاصيل الموديل","models.cascade":"هذا الموديل مرتبط بـ {n} سجل تشخيص. هل تريد حذفها أيضاً؟",
+
+    "faults.title":"سجل أنواع الأعطال","faults.sub":"قائمة بالأعطال المعروفة لكل موديل",
+    "faults.faultName":"اسم العطل","faults.category":"التصنيف","faults.applicable":"الموديلات适用的",
+    "faults.severity":"الخطورة","faults.symptoms":"الأعراض الشائعة",
+    "faults.filterCat":"تصفية حسب التصنيف","faults.filterModel":"تصفية حسب الموديل","faults.filterSev":"تصفية حسب الخطورة",
+
+    "diag.title":"تشخيص الأعطال","diag.sub":"تسجيل كل جهاز به عطل في ورشتك",
+    "diag.serial":"الرقم التسلسلي","diag.model":"موديل الجهاز","diag.fault":"نوع العطل","diag.errorCode":"كود الخطأ / الاستثناء",
+    "diag.bank":"البنك","diag.branch":"الفرع","diag.customer":"العميل","diag.location":"الموقع",
+    "diag.dateReported":"تاريخ البلاغ","diag.dateDiagnosed":"تاريخ التشخيص","diag.dateResolved":"تاريخ الحل",
+    "diag.technician":"الفني","diag.rootCause":"السبب الجذري","diag.action":"الإجراء المتخذ","diag.parts":"قطع الغيار المستخدمة",
+    "diag.attach":"المرفقات (صور)","diag.suggested":"حل مقترح من قاعدة المعرفة",
+    "diag.history":"سجل تغييرات الحالة","diag.jobCard":"بطاقة العمل","diag.counters":"العدادات",
+    "diag.warnDup":"يوجد سجل نشط (حالته ≠ تم الإصلاح/الاستبدال) بنفس الرقم التسلسلي.",
+
+    "rep.title":"التقارير والفحص","rep.sub":"بحث متقدم وتصفية وتصدير",
+    "rep.searchSerial":"بحث بالرقم التسلسلي","rep.repeatFail":"⚠ تم رصد عطل متكرر على هذا الرقم",
+    "rep.summary":"تقرير ملخص","rep.byModel":"مجموعة حسب الموديل","rep.byFault":"مجموعة حسب العطل",
+    "rep.byStatus":"مجموعة حسب الحالة","rep.byMonth":"مجموعة حسب الشهر",
+    "rep.exportXlsx":"إكسل (.xlsx)","rep.exportCsv":"CSV","rep.exportJson":"JSON","rep.exportPrint":"طباعة / PDF",
+
+    "kb.title":"قاعدة المعرفة الفنية","kb.sub":"مقالات استكشاف الأخطاء وقاموس أكواد الخطأ",
+    "kb.articleTitle":"عنوان المقال","kb.relatedModel":"الموديلات المرتبطة","kb.relatedFault":"نوع العطل المرتبط",
+    "kb.relatedError":"كود الخطأ المرتبط","kb.symptoms":"الأعراض","kb.causes":"الأسباب المحتملة",
+    "kb.steps":"خطوات الحل","kb.tools":"الأدوات / القطع المطلوبة","kb.warnings":"تحذيرات / سلامة",
+    "kb.tags":"وسوم","kb.difficulty":"مستوى الصعوبة","kb.time":"الوقت المتوقع","kb.addStep":"إضافة خطوة",
+    "kb.errorDict":"قاموس أكواد الخطأ","kb.errorCode":"كود الخطأ","kb.meaning":"المعنى","kb.fix":"الحل المقترح",
+
+    "parts.title":"مخزون قطع الغيار","parts.partName":"اسم القطعة","parts.partNo":"رقم القطعة",
+    "parts.compat":"الموديلات المتوافقة","parts.qty":"الكمية","parts.min":"الحد الأدنى","parts.loc":"الموقع",
+    "parts.lowStock":"⚠ مخزون منخفض",
+    "maint.title":"جدول الصيانة","maint.task":"المهمة","maint.device":"الجهاز / الموقع","maint.due":"تاريخ الاستحقاق",
+    "maint.overdue":"⚠ متأخر","maint.markDone":"تحديد كمكتمل",
+    "cust.title":"العملاء / البنوك","cust.bank":"البنك","cust.branch":"الفرع","cust.contact":"جهة الاتصال",
+    "cust.phone":"الهاتف","cust.address":"العنوان","cust.devices":"الأجهزة المركبة",
+    "tech.title":"الفنيون","tech.specialization":"التخصص","tech.jobs":"الوظائف المنجزة",
+    "firm.title":"البرامج والتعريفات","firm.version":"الإصدار","firm.release":"ملاحظات الإصدار","firm.link":"رابط / ملاحظات","firm.install":"تعليمات التثبيت",
+    "check.title":"قوائم المعايرة والتنظيف","check.items":"بنود القائمة","check.run":"تشغيل القائمة",
+    "audit.title":"سجل النشاط","audit.sub":"من غيّر ماذا ومتى",
+    "audit.who":"المستخدم","audit.what":"الإجراء","audit.when":"الوقت","audit.target":"الهدف",
+
+    "settings.title":"الإعدادات","settings.sub":"اللغة، المظهر، البيانات ومعلومات الشركة",
+    "settings.language":"اللغة","settings.theme":"المظهر","settings.company":"اسم الشركة","settings.logo":"شعار الشركة",
+    "settings.printHeader":"نص رأس الطباعة","settings.statusList":"قائمة الحالات","settings.data":"إدارة البيانات",
+    "settings.backup":"نسخ احتياطي (JSON)","settings.restore":"استعادة","settings.clear":"حذف بيانات العينة",
+    "settings.resetAll":"إعادة تعيين كل البيانات","settings.resetWarn":"سيتم حذف جميع البيانات. هل تريد المتابعة؟",
+    "settings.saved":"تم حفظ الإعدادات","settings.restored":"تم استعادة البيانات بنجاح","settings.invalid":"ملف النسخ الاحتياطي غير صالح",
+
+    "toast.saved":"تم الحفظ بنجاح","toast.deleted":"تم الحذف بنجاح","toast.copied":"تم تكرار السجل",
+    "toast.imported":"تم استيراد البيانات","toast.exported":"التصدير جاهز","toast.done":"تم",
+    "confirm.delete":"حذف هذا العنصر؟ لا يمكن التراجع.",
+    "confirm.cascade":"هذا العنصر مرتبط بـ {n} سجل. هل تريد حذفها أيضاً؟",
+
+    "notif.title":"التنبيهات","notif.repeat":"عطل متكرر على الرقم {s}","notif.lowStock":"مخزون منخفض: {p}",
+    "notif.overdue":"صيانة متأخرة: {t}","notif.longPending":"جهاز معلق منذ فترة: {s} ({d} يوم)",
+
+    "empty.models":"لا توجد موديلات بعد. أضف أول موديل للبدء.",
+    "empty.faults":"لا توجد أنواع أعطال بعد. عرّف الأعطال لربطها بموديلاتك.",
+    "empty.diag":"لا توجد سجلات تشخيص بعد. سجّل أول جهاز به عطل.",
+    "empty.kb":"لا توجد مقالات في قاعدة المعرفة.",
+    "empty.parts":"لا توجد قطع غيار في المخزون.",
+    "empty.maint":"لا توجد مهام صيانة مجدولة.",
+    "empty.cust":"لا يوجد عملاء أو بنوك بعد.",
+    "empty.tech":"لا يوجد فنيون مسجلون.",
+    "empty.firm":"لا توجد إدخالات برامج أو تعريفات.",
+    "empty.check":"لا توجد قوائم فحص معرّفة.",
+    "empty.audit":"لا يوجد نشاط بعد."
+  }
+};
+
+/* ================== 2. STORAGE ================== */
+const STORAGE_KEY = "daltexit_v1";
+const Store = {
+  _data:null,
+  load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){ this._data = JSON.parse(raw); return; }
+    }catch(e){ console.warn("Storage load failed",e); }
+    this._data = null;
+  },
+  save(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(this._data)); }
+    catch(e){ toast(t("common.noData")+" (storage)", "error"); }
+  },
+  get(){ return this._data; },
+  set(d){ this._data = d; this.save(); }
+};
+
+/* ================== 3. STATE & DEFAULTS ================== */
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function today(){ return new Date().toISOString().slice(0,10); }
+function nowISO(){ return new Date().toISOString(); }
+
+function defaultData(){
+  const models = [
+    {id:uid(),name:"TS240",series:"TS",manufacturer:"Digital Check",description:"High-volume branch scanner",scanSpeed:240,interface:"USB/Ethernet",features:["MICR","Inkjet Endorser","Dual-side","Image Enhancement"],image:"",notes:"Workhorse for retail banking"},
+    {id:uid(),name:"TS230",series:"TS",manufacturer:"Digital Check",description:"Compact teller scanner",scanSpeed:140,interface:"USB",features:["MICR","Dual-side"],image:"",notes:"Entry-level model"},
+    {id:uid(),name:"CheXpress CX30",series:"CheXpress",manufacturer:"Digital Check",description:"Mid-range back-office scanner",scanSpeed:180,interface:"USB/Ethernet",features:["MICR","Inkjet Endorser","Dual-side","Barcode"],image:"",notes:""},
+    {id:uid(),name:"SmartSource Expert",series:"SmartSource",manufacturer:"Digital Check",description:"Expert-level remote deposit",scanSpeed:60,interface:"USB",features:["MICR","Dual-side","Image Enhancement"],image:"",notes:""},
+    {id:uid(),name:"SmartSource Elite",series:"SmartSource",manufacturer:"Digital Check",description:"Elite high-throughput scanner",scanSpeed:100,interface:"USB/Ethernet",features:["MICR","Inkjet Endorser","Dual-side","Franking"],image:"",notes:""}
+  ];
+  const faultTypes = [
+    {id:uid(),name:{en:"Paper Jam Feeder",ar:"انحشار الورق في وحدة التغذية"},category:"paper",models:[models[0].id,models[1].id],severity:"medium",symptoms:{en:"Paper stops mid-feed",ar:"توقف الورق أثناء التغذية"},description:{en:"Roller wear or misalignment",ar:"تآكل الرولات أو عدم محاذاتها"}},
+    {id:uid(),name:{en:"MICR Read Failure",ar:"فشل قراءة MICR"},category:"micr",models:[models[0].id,models[2].id,models[4].id],severity:"high",symptoms:{en:"MICR line unreadable",ar:"عدم قراءة سطر MICR"},description:{en:"Dirty MICR head or bad toner",ar:"اتساخ رأس MICR أو حبر سيئ"}},
+    {id:uid(),name:{en:"Image Quality Degraded",ar:"تدهور جودة الصورة"},category:"image",models:[models[0].id,models[3].id],severity:"medium",symptoms:{en:"Blurry or streaked images",ar:"صور ضبابية أو بها خطوط"},description:{en:"Dirty glass or lamp aging",ar:"زجاج متسخ أو مصباح قديم"}},
+    {id:uid(),name:{en:"USB Communication Error",ar:"خطأ اتصال USB"},category:"comm",models:[models[1].id,models[3].id],severity:"low",symptoms:{en:"Device not detected",ar:"الجهاز غير مكتشف"},description:{en:"Bad cable or driver issue",ar:"كابل تالف أو مشكلة تعريف"}},
+    {id:uid(),name:{en:"Endorser Printer Failure",ar:"عطل طابعة الختم"},category:"endorser",models:[models[0].id,models[2].id,models[4].id],severity:"high",symptoms:{en:"No endorsement printed",ar:"لا يتم طباعة الختم"},description:{en:"Empty ink cartridge or clogged head",ar:"خرطوشة فارغة أو رأس مسدود"}},
+    {id:uid(),name:{en:"Firmware Crash",ar:"تعطل البرامج الثابتة"},category:"firmware",models:[models[0].id,models[4].id],severity:"critical",symptoms:{en:"Device stuck on boot",ar:"الجهاز عالق عند الإقلاع"},description:{en:"Corrupt firmware image",ar:"صورة برامج تالفة"}}
+  ];
+  const customers = [
+    {id:uid(),bank:{en:"National Bank",ar:"البنك الوطني"},branch:{en:"Main Branch",ar:"الفرع الرئيسي"},contact:"John Smith",phone:"+1-555-0101",address:"123 Finance St.",devices:12},
+    {id:uid(),bank:{en:"City Bank",ar:"بنك المدينة"},branch:{en:"Downtown",ar:"وسط المدينة"},contact:"Sara Lee",phone:"+1-555-0102",address:"45 Market Ave.",devices:8}
+  ];
+  const technicians = [
+    {id:uid(),name:"Ahmed Hassan",phone:"+1-555-0201",specialization:"Hardware & MICR",jobs:0},
+    {id:uid(),name:"Lina Farouk",phone:"+1-555-0202",specialization:"Firmware & Drivers",jobs:0}
+  ];
+  const parts = [
+    {id:uid(),name:{en:"Pickup Roller Kit",ar:"طقم رولة السحب"},partNo:"PK-240-01",models:[models[0].id],qty:14,min:5,location:"Shelf A-1",notes:""},
+    {id:uid(),name:{en:"MICR Read Head",ar:"رأس قراءة MICR"},partNo:"MH-240-02",models:[models[0].id,models[2].id],qty:3,min:2,location:"Shelf B-2",notes:""},
+    {id:uid(),name:{en:"Ink Cartridge Endorser",ar:"خرطوشة حبر الخاتم"},partNo:"IC-END-01",models:[models[0].id,models[4].id],qty:8,min:4,location:"Shelf C-1",notes:""}
+  ];
+  const diagnoses = [
+    {id:uid(),serial:"DC240-00123",modelId:models[0].id,faultId:faultTypes[0].id,errorCode:"E-102",bank:customers[0].id,branch:"",customer:"",location:"HQ",dateReported:"2026-11-10",dateDiagnosed:"2026-11-12",dateResolved:"2026-11-14",status:"repaired",technician:technicians[0].id,rootCause:{en:"Worn pickup roller",ar:"رولة سحب تالفة"},action:{en:"Replaced roller kit",ar:"تم استبدال طقم الرولات"},parts:[parts[0].id],notes:"",attachments:[],history:[{date:"2026-11-10",status:"pending",note:"Reported"},{date:"2026-11-12",status:"under",note:"Diagnosing"},{date:"2026-11-14",status:"repaired",note:"Fixed"}]},
+    {id:uid(),serial:"DC240-00456",modelId:models[0].id,faultId:faultTypes[1].id,errorCode:"E-205",bank:customers[0].id,branch:"",customer:"",location:"HQ",dateReported:"2026-11-18",dateDiagnosed:"2026-11-19",dateResolved:"",status:"under",technician:technicians[0].id,rootCause:{en:"",ar:""},action:{en:"",ar:""},parts:[],notes:"",attachments:[],history:[{date:"2026-11-18",status:"pending",note:"Reported"},{date:"2026-11-19",status:"under",note:"Diagnosing"}]},
+    {id:uid(),serial:"CX30-00987",modelId:models[2].id,faultId:faultTypes[4].id,errorCode:"E-310",bank:customers[1].id,branch:"",customer:"",location:"Branch 2",dateReported:"2026-11-22",dateDiagnosed:"",dateResolved:"",status:"waiting",technician:technicians[1].id,rootCause:{en:"",ar:""},action:{en:"",ar:""},parts:[],notes:"Waiting for ink cartridge",attachments:[],history:[{date:"2026-11-22",status:"pending",note:"Reported"},{date:"2026-11-23",status:"waiting",note:"Waiting parts"}]},
+    {id:uid(),serial:"SS-EXP-0011",modelId:models[3].id,faultId:faultTypes[3].id,errorCode:"0x80070005",bank:customers[1].id,branch:"",customer:"",location:"Remote",dateReported:"2026-10-05",dateDiagnosed:"2026-10-06",dateResolved:"2026-10-07",status:"repaired",technician:technicians[1].id,rootCause:{en:"Driver conflict",ar:"تعارض تعريف"},action:{en:"Reinstalled driver",ar:"إعادة تثبيت التعريف"},parts:[],notes:"",attachments:[],history:[{date:"2026-10-05",status:"pending",note:"Reported"},{date:"2026-10-07",status:"repaired",note:"Fixed"}]},
+    {id:uid(),serial:"DC240-00123",modelId:models[0].id,faultId:faultTypes[0].id,errorCode:"E-102",bank:customers[0].id,branch:"",customer:"",location:"HQ",dateReported:"2026-09-02",dateDiagnosed:"2026-09-03",dateResolved:"2026-09-04",status:"repaired",technician:technicians[0].id,rootCause:{en:"Paper misfeed",ar:"انحشار بسيط"},action:{en:"Cleaned feed path",ar:"تنظيف مسار الورق"},parts:[],notes:"Earlier occurrence of same serial",attachments:[],history:[{date:"2026-09-02",status:"pending",note:"Reported"},{date:"2026-09-04",status:"repaired",note:"Fixed"}]}
+  ];
+  const kb = [
+    {id:uid(),title:{en:"Paper Jam — Feeder Roller Replacement",ar:"انحشار الورق — استبدال رولات التغذية"},models:[models[0].id],faultId:faultTypes[0].id,errorCodes:["E-102","E-103"],symptoms:{en:"Paper stops mid-feed, error light blinks",ar:"توقف الورق ووميض ضوء الخطأ"},causes:{en:"Worn rollers, dirty feed path",ar:"رولات تالفة، مسار تغذية متسخ"},steps:[{en:"Power off and unplug",ar:"أوقف التشغيل وافصل الطاقة"},{en:"Open feeder cover",ar:"افتح غطاء وحدة التغذية"},{en:"Remove old rollers",ar:"أزل الرولات القديمة"},{en:"Install new roller kit PK-240-01",ar:"ركّب طقم الرولات PK-240-01"},{en:"Run calibration test",ar:"شغّل اختبار المعايرة"}],tools:{en:"Roller kit, lint-free cloth",ar:"طقم رولات، قماش خالي من الوبر"},warnings:{en:"Ensure device is unplugged",ar:"تأكد من فصل الجهاز"},tags:["paper","roller"],difficulty:"medium",time:"20 min"},
+    {id:uid(),title:{en:"MICR Read Failure — Cleaning Procedure",ar:"فشل قراءة MICR — إجراء التنظيف"},models:[models[0].id,models[2].id],faultId:faultTypes[1].id,errorCodes:["E-205"],symptoms:{en:"MICR line rejected",ar:"رفض سطر MICR"},causes:{en:"Dirty MICR head, low-quality toner",ar:"رأس MICR متسخ، حبر منخفض الجودة"},steps:[{en:"Open top cover",ar:"افتح الغطاء العلوي"},{en:"Clean MICR head with isopropyl",ar:"نظّف رأس MICR بالكحول"},{en:"Inspect toner quality",ar:"افحص جودة الحبر"},{en:"Run MICR test page",ar:"شغّل صفحة اختبار MICR"}],tools:{en:"Isopropyl alcohol, swabs",ar:"كحول أيزوبروبيل، أعواد تنظيف"},warnings:{en:"Do not touch glass with bare hands",ar:"لا تلمس الزجاج بيد مجردة"},tags:["micr","cleaning"],difficulty:"low",time:"15 min"}
+  ];
+  const errorDict = [
+    {id:uid(),code:"E-102",meaning:{en:"Paper jam at feeder",ar:"انحشار ورق في وحدة التغذية"},fix:{en:"Replace rollers, clean path",ar:"استبدل الرولات ونظّف المسار"}},
+    {id:uid(),code:"E-205",meaning:{en:"MICR read failure",ar:"فشل قراءة MICR"},fix:{en:"Clean MICR head",ar:"نظّف رأس MICR"}},
+    {id:uid(),code:"E-310",meaning:{en:"Endorser ink empty",ar:"خرطوشة الخاتم فارغة"},fix:{en:"Replace ink cartridge",ar:"استبدل خرطوشة الحبر"}},
+    {id:uid(),code:"0x80070005",meaning:{en:"Driver access denied",ar:"الوصول للتعريف مرفوض"},fix:{en:"Reinstall driver as admin",ar:"أعد تثبيت التعريف كمسؤول"}}
+  ];
+  const maintenance = [
+    {id:uid(),task:{en:"Monthly roller cleaning",ar:"تنظيف رولات شهري"},device:"DC240-00123",due:"2026-12-05",done:false},
+    {id:uid(),task:{en:"MICR head inspection",ar:"فحص رأس MICR"},device:"CX30-00987",due:"2026-11-25",done:false}
+  ];
+  const checklists = [
+    {id:uid(),name:{en:"Monthly Cleaning Checklist",ar:"قائمة التنظيف الشهرية"},modelId:models[0].id,items:[
+      {en:"Clean glass surfaces",ar:"تنظيف الأسطح الزجاجية"},
+      {en:"Inspect and clean rollers",ar:"فحص وتنظيف الرولات"},
+      {en:"Clean MICR head",ar:"تنظيف رأس MICR"},
+      {en:"Run calibration test",ar:"تشغيل اختبار المعايرة"}
+    ]}
+  ];
+  const firmware = [
+    {id:uid(),modelId:models[0].id,version:"3.4.12",release:{en:"Improved MICR accuracy",ar:"تحسين دقة MICR"},link:{en:"Internal server /firmware/ts240-3.4.12.bin",ar:"الخادم الداخلي /firmware/ts240-3.4.12.bin"},install:{en:"USB update mode → select file → reboot",ar:"وضع تحديث USB → اختر الملف → أعد التشغيل"}}
+  ];
+  return {
+    settings:{lang:"en",theme:"light",company:{en:"DaltexIT Corp.",ar:"شركة DaltexIT"},printHeader:""},
+    models,faultTypes,diagnoses,customers,technicians,parts,maintenance,checklists,firmware,errorDict,
+    audit:[]
+  };
+}
+
+/* ================== 4. UTILS ================== */
+function t(key, vars){
+  const lang = Store.get().settings.lang;
+  let s = I18N[lang]?.[key] ?? I18N.en[key] ?? key;
+  if(vars) Object.keys(vars).forEach(k=>{ s = s.replace("{"+k+"}", vars[k]); });
+  return s;
+}
+function tb(obj){ // bilingual getter
+  if(!obj) return "";
+  const lang = Store.get().settings.lang;
+  if(typeof obj === "string") return obj;
+  return obj[lang] || obj.en || obj.ar || "";
+}
+function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+function fmtDate(d){ if(!d) return "—"; try{ const dt=new Date(d); if(isNaN(dt)) return d; return dt.toLocaleDateString(Store.get().settings.lang==="ar"?"ar-EG":"en-US",{year:"numeric",month:"short",day:"numeric"}); }catch(e){ return d; } }
+function fmtNum(n){ return Number(n??0).toLocaleString(Store.get().settings.lang==="ar"?"ar-EG":"en-US"); }
+function byId(id){ return document.getElementById(id); }
+function el(html){ const d=document.createElement("div"); d.innerHTML=html.trim(); return d.firstChild; }
+function auditLog(what,target){
+  const d = Store.get();
+  d.audit.unshift({id:uid(),who:"user",what,target,when:nowISO()});
+  if(d.audit.length>500) d.audit.length=500;
+  Store.save();
+}
+
+/* ================== 5. UI HELPERS ================== */
+function toast(msg, kind="info"){
+  const wrap = byId("toastWrap");
+  const node = el(`<div class="toast ${kind}"><span>${esc(msg)}</span></div>`);
+  wrap.appendChild(node);
+  setTimeout(()=>{ node.style.opacity="0"; node.style.transform="translateX(20px)"; setTimeout(()=>node.remove(),250); },3200);
+}
+function confirmDialog(msg, onYes){
+  openModal({
+    title:t("common.confirm"),
+    body:`<p style="margin:0">${esc(msg)}</p>`,
+    footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-danger" id="cfYes">${t("common.yes")}</button>`,
+    onReady:()=>{
+      byId("cfYes").onclick=()=>{ closeModal(); onYes(); };
+    }
+  });
+}
+function openModal({title,body,footer,onReady,wide}){
+  const m = byId("modal");
+  m.className = "modal"+(wide?" wide":"");
+  m.innerHTML = `
+    <div class="modal-head">
+      <h3>${esc(title)}</h3>
+      <button class="close" data-close aria-label="${t("common.close")}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><path d="M6 6l12 12M6 18L18 6"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">${body}</div>
+    ${footer?`<div class="modal-foot">${footer}</div>`:""}
+  `;
+  byId("modalBackdrop").classList.add("open");
+  m.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeModal);
+  if(onReady) onReady();
+}
+function closeModal(){ byId("modalBackdrop").classList.remove("open"); }
+function openDrawer(html){
+  const d = byId("drawer");
+  d.innerHTML = html;
+  d.classList.add("open");
+  byId("drawerBackdrop").classList.add("open");
+  d.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeDrawer);
+}
+function closeDrawer(){ byId("drawer").classList.remove("open"); byId("drawerBackdrop").classList.remove("open"); }
+
+/* ================== 6. ROUTER / NAV ================== */
+const NAV = [
+  {section:"nav.dashboard",key:"dashboard",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>`},
+  {section:"core",divider:true},
+  {section:"nav.models",key:"models",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>`},
+  {section:"nav.faults",key:"faults",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 22h20L12 2Z"/><path d="M12 10v5M12 18h.01"/></svg>`},
+  {section:"nav.diagnosis",key:"diagnosis",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6v4H9zM5 6h14v16H5z"/><path d="M9 12h6M9 16h6"/></svg>`},
+  {section:"nav.reports",key:"reports",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 4 5-5"/></svg>`},
+  {section:"knowledge",divider:true},
+  {section:"nav.kb",key:"kb",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4V4z"/><path d="M4 4a4 4 0 0 1 4-4h10v16"/></svg>`},
+  {section:"nav.parts",key:"parts",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 0L3 12.5 11.5 21l6.3-6.3a4 4 0 0 0 0-5.4z"/><path d="m13 9 2 2"/></svg>`},
+  {section:"nav.maintenance",key:"maintenance",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-3 3-3-3 3-3z"/></svg>`},
+  {section:"nav.checklists",key:"checklists",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`},
+  {section:"directory",divider:true},
+  {section:"nav.customers",key:"customers",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21v-2a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`},
+  {section:"nav.technicians",key:"technicians",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>`},
+  {section:"nav.firmware",key:"firmware",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>`},
+  {section:"system",divider:true},
+  {section:"nav.audit",key:"audit",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>`},
+  {section:"nav.settings",key:"settings",icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`}
+];
+
+function renderNav(){
+  const nav = byId("nav");
+  nav.innerHTML = NAV.map(n=>{
+    if(n.divider) return `<div class="section-title">${t(n.section)}</div>`;
+    return `<a href="#/${n.key}" data-route="${n.key}">${n.icon}<span>${t(n.section)}</span></a>`;
+  }).join("");
+}
+function setActiveNav(key){
+  document.querySelectorAll(".nav a").forEach(a=>a.classList.toggle("active", a.dataset.route===key));
+}
+
+let currentRoute = "dashboard";
+function routeTo(key){
+  currentRoute = key;
+  setActiveNav(key);
+  const c = byId("content");
+  c.innerHTML = "";
+  const fn = ROUTES[key];
+  if(fn) fn(c);
+  else c.innerHTML = `<div class="empty"><h4>404</h4></div>`;
+  if(window.innerWidth<=900) byId("sidebar").classList.remove("open");
+}
+
+window.addEventListener("hashchange",()=>{
+  const k = location.hash.replace("#/","") || "dashboard";
+  routeTo(k);
+});
+
+/* ================== 7. TABLE BUILDER ================== */
+function buildTable({columns,rows,emptyKey,actions,perPage=10,getRowKey}){
+  const state = {q:"",page:1,sortKey:null,sortDir:1};
+  const wrap = el(`<div></div>`);
+  function filtered(){
+    let r = rows.slice();
+    if(state.q){
+      const q = state.q.toLowerCase();
+      r = r.filter(row=>columns.some(c=>{
+        const v = c.value(row);
+        return String(v??"").toLowerCase().includes(q);
+      }));
+    }
+    if(state.sortKey){
+      r.sort((a,b)=>{
+        const av = state.sortKey(a), bv = state.sortKey(b);
+        if(av==bv) return 0;
+        return (av>bv?1:-1)*state.sortDir;
+      });
+    }
+    return r;
+  }
+  function render(){
+    const f = filtered();
+    const pages = Math.max(1,Math.ceil(f.length/perPage));
+    if(state.page>pages) state.page=pages;
+    const start = (state.page-1)*perPage;
+    const slice = f.slice(start,start+perPage);
+    wrap.innerHTML = `
+      <div class="table-toolbar">
+        <input class="search-input" placeholder="${t("common.search")}…" value="${esc(state.q)}"/>
+        ${actions?`<div class="row">${actions}</div>`:""}
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>${columns.map(c=>`<th data-k="${c.key}" style="cursor:pointer">${esc(c.label)}${state.sortKey && c.key===state.sortKey.name?(state.sortDir>0?" ▲":" ▼"):""}</th>`).join("")}<th>${t("common.actions")}</th></tr></thead>
+          <tbody>
+            ${slice.length?slice.map(row=>`<tr>${columns.map(c=>`<td>${c.render?c.render(row):esc(c.value(row)??"")}</td>`).join("")}<td class="row" style="gap:6px"></td></tr>`).join(""):`<tr><td colspan="${columns.length+1}"><div class="empty"><h4>${t(emptyKey||"common.noData")}</h4></div></td></tr>`}
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <div class="info">${t("common.total")}: ${fmtNum(f.length)} • ${t("common.page")} ${fmtNum(state.page)} ${t("common.of")} ${fmtNum(pages)}</div>
+        <button data-p="prev" ${state.page<=1?"disabled":""}>‹</button>
+        ${Array.from({length:pages},(_,i)=>`<button data-p="${i+1}" class="${i+1===state.page?"active":""}">${i+1}</button>`).join("")}
+        <button data-p="next" ${state.page>=pages?"disabled":""}>›</button>
+      </div>
+    `;
+    wrap.querySelector(".search-input").oninput = e=>{ state.q=e.target.value; state.page=1; render(); };
+    wrap.querySelectorAll("thead th[data-k]").forEach(th=>{
+      th.onclick=()=>{
+        const col = columns.find(c=>c.key===th.dataset.k);
+        if(!col) return;
+        if(state.sortKey && state.sortKey.name===col.key) state.sortDir*=-1;
+        else { state.sortKey = col.sort || (r=>col.value(r)); state.sortDir=1; }
+        render();
+      };
+    });
+    wrap.querySelectorAll("[data-p]").forEach(b=>{
+      b.onclick=()=>{
+        const p = b.dataset.p;
+        if(p==="prev") state.page--;
+        else if(p==="next") state.page++;
+        else state.page = Number(p);
+        render();
+      };
+    });
+    // row actions
+    if(getRowKey){
+      wrap.querySelectorAll("tbody tr").forEach((tr,i)=>{
+        const row = slice[i]; if(!row) return;
+        const td = tr.lastElementChild;
+        td.innerHTML = actions?actions(row):"";
+      });
+    }
+  }
+  render();
+  return wrap;
+}
+
+/* ================== 8. CHARTS ================== */
+const CHARTS = {};
+function destroyChart(k){ if(CHARTS[k]){ CHARTS[k].destroy(); delete CHARTS[k]; } }
+function drawChart(canvas, cfg){
+  const k = canvas.id;
+  destroyChart(k);
+  const ctx = canvas.getContext("2d");
+  const css = getComputedStyle(document.body);
+  const textColor = css.getPropertyValue("--text-soft").trim() || "#475569";
+  const gridColor = css.getPropertyValue("--border").trim() || "#e2e8f0";
+  Chart.defaults.color = textColor;
+  Chart.defaults.font.family = Store.get().settings.lang==="ar" ? "Cairo" : "Inter";
+  CHARTS[k] = new Chart(ctx, Object.assign({options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:textColor}}},scales:{x:{ticks:{color:textColor},grid:{color:gridColor}},y:{ticks:{color:textColor},grid:{color:gridColor}}}}}, cfg));
+}
+
+/* ================== 9. MODULES ================== */
+
+/* ---------- DASHBOARD ---------- */
+ROUTES = {};
+ROUTES.dashboard = function(c){
+  const d = Store.get();
+  const faulty = d.diagnoses.filter(x=>!["repaired","replaced"].includes(x.status)).length;
+  const resolved = d.diagnoses.filter(x=>["repaired","replaced"].includes(x.status)).length;
+  const pending = d.diagnoses.filter(x=>x.status==="pending").length;
+  c.innerHTML = `
+    <div class="print-header"><h2>${esc(tb(d.settings.company))}</h2><div>${t("dash.title")}</div></div>
+    <div class="page-title"><div><h1>${t("dash.title")}</h1><div class="sub">${t("dash.sub")}</div></div></div>
+    <div class="grid cols-4 mb-16">
+      <div class="kpi"><div class="ic" style="background:#2563eb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><div><div class="v">${fmtNum(d.models.length)}</div><div class="l">${t("dash.kpi.models")}</div></div></div>
+      <div class="kpi"><div class="ic" style="background:#f59e0b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 22h20L12 2Z"/></svg></div><div><div class="v">${fmtNum(d.faultTypes.length)}</div><div class="l">${t("dash.kpi.faults")}</div></div></div>
+      <div class="kpi"><div class="ic" style="background:#0ea5e9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6v4H9zM5 6h14v16H5z"/></svg></div><div><div class="v">${fmtNum(d.diagnoses.length)}</div><div class="l">${t("dash.kpi.devices")}</div></div></div>
+      <div class="kpi"><div class="ic" style="background:#ef4444"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg></div><div><div class="v">${fmtNum(faulty)}</div><div class="l">${t("dash.kpi.faulty")}</div></div></div>
+      <div class="kpi"><div class="ic" style="background:#10b981"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><div><div class="v">${fmtNum(resolved)}</div><div class="l">${t("dash.kpi.resolved")}</div></div></div>
+      <div class="kpi"><div class="ic" style="background:#8b5cf6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><div><div class="v">${fmtNum(pending)}</div><div class="l">${t("dash.kpi.pending")}</div></div></div>
+    </div>
+    <div class="grid cols-2 mb-16">
+      <div class="card"><div class="card-head"><h3>${t("dash.chart.byModel")}</h3></div><div class="card-body" style="height:280px"><canvas id="ch1"></canvas></div></div>
+      <div class="card"><div class="card-head"><h3>${t("dash.chart.byType")}</h3></div><div class="card-body" style="height:280px"><canvas id="ch2"></canvas></div></div>
+      <div class="card"><div class="card-head"><h3>${t("dash.chart.byStatus")}</h3></div><div class="card-body" style="height:280px"><canvas id="ch3"></canvas></div></div>
+      <div class="card"><div class="card-head"><h3>${t("dash.chart.overTime")}</h3></div><div class="card-body" style="height:280px"><canvas id="ch4"></canvas></div></div>
+    </div>
+    <div class="grid cols-2 mb-16">
+      <div class="card"><div class="card-head"><h3>${t("dash.topFaults")}</h3></div><div class="card-body" id="topFaults"></div></div>
+      <div class="card"><div class="card-head"><h3>${t("dash.topModels")}</h3></div><div class="card-body" id="topModels"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>${t("dash.recent")}</h3></div>
+      <div class="card-body" id="recent"></div>
+    </div>
+  `;
+  // charts
+  const byModel = {};
+  d.diagnoses.forEach(x=>{ const m = d.models.find(m=>m.id===x.modelId); const k = m?m.name:"?"; byModel[k]=(byModel[k]||0)+1; });
+  drawChart(byId("ch1"),{type:"bar",data:{labels:Object.keys(byModel),datasets:[{label:t("dash.kpi.devices"),data:Object.values(byModel),backgroundColor:"#2563eb"}]}});
+  const byType = {};
+  d.diagnoses.forEach(x=>{ const f = d.faultTypes.find(f=>f.id===x.faultId); const k = f?tb(f.name):"?"; byType[k]=(byType[k]||0)+1; });
+  drawChart(byId("ch2"),{type:"doughnut",data:{labels:Object.keys(byType),datasets:[{data:Object.values(byType),backgroundColor:["#2563eb","#f59e0b","#10b981","#ef4444","#8b5cf6","#0ea5e9"]}]}});
+  const byStatus = {};
+  d.diagnoses.forEach(x=>{ byStatus[t("status."+x.status)]=(byStatus[t("status."+x.status)]||0)+1; });
+  drawChart(byId("ch3"),{type:"pie",data:{labels:Object.keys(byStatus),datasets:[{data:Object.values(byStatus),backgroundColor:["#f59e0b","#2563eb","#8b5cf6","#10b981","#0ea5e9","#ef4444"]}]}});
+  const byMonth = {};
+  d.diagnoses.forEach(x=>{ const m = (x.dateReported||"").slice(0,7); if(!m) return; byMonth[m]=(byMonth[m]||0)+1; });
+  const months = Object.keys(byMonth).sort();
+  drawChart(byId("ch4"),{type:"line",data:{labels:months,datasets:[{label:t("dash.kpi.devices"),data:months.map(m=>byMonth[m]),borderColor:"#2563eb",backgroundColor:"rgba(37,99,235,.15)",fill:true,tension:.3}]}});
+
+  // top faults
+  const topF = Object.entries(byType).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  byId("topFaults").innerHTML = topF.length?topF.map(([k,v])=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>${esc(k)}</span><span class="badge under">${fmtNum(v)}</span></div>`).join(""):`<div class="empty"><h4>${t("common.noData")}</h4></div>`;
+  const topM = Object.entries(byModel).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  byId("topModels").innerHTML = topM.length?topM.map(([k,v])=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)"><span>${esc(k)}</span><span class="badge pending">${fmtNum(v)}</span></div>`).join(""):`<div class="empty"><h4>${t("common.noData")}</h4></div>`;
+
+  // recent
+  const recent = d.diagnoses.slice().sort((a,b)=>(b.dateReported||"").localeCompare(a.dateReported||"")).slice(0,10);
+  byId("recent").innerHTML = recent.length?`<div class="table-wrap"><table><thead><tr><th>${t("diag.serial")}</th><th>${t("diag.model")}</th><th>${t("diag.fault")}</th><th>${t("common.status")}</th><th>${t("diag.dateReported")}</th></tr></thead><tbody>${recent.map(r=>{const m=d.models.find(m=>m.id===r.modelId);const f=d.faultTypes.find(f=>f.id===r.faultId);return `<tr><td>${esc(r.serial)}</td><td>${esc(m?m.name:"—")}</td><td>${esc(f?tb(f.name):"—")}</td><td><span class="badge ${r.status}">${t("status."+r.status)}</span></td><td>${fmtDate(r.dateReported)}</td></tr>`;}).join("")}</tbody></table></div>`:`<div class="empty"><h4>${t("common.noData")}</h4></div>`;
+};
+
+/* ---------- MODELS ---------- */
+ROUTES.models = function(c){
+  const d = Store.get();
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("models.title")}</h1><div class="sub">${t("models.sub")}</div></div><div class="spacer"></div><button class="btn btn-primary" id="addModel">+ ${t("common.add")}</button></div>
+    <div id="modelsList"></div>
+  `;
+  function render(){
+    const list = byId("modelsList");
+    const rows = d.models.map(m=>{
+      const linked = d.diagnoses.filter(x=>x.modelId===m.id).length;
+      const linkedF = d.faultTypes.filter(f=>(f.models||[]).includes(m.id)).length;
+      return {m,linked,linkedF};
+    });
+    const tbl = buildTable({
+      columns:[
+        {key:"image",label:"",value:r=>"",render:r=>r.m.image?`<img src="${r.m.image}" style="width:48px;height:48px;border-radius:8px;object-fit:cover;border:1px solid var(--border)"/>`:`<div style="width:48px;height:48px;border-radius:8px;background:var(--bg-soft);display:grid;place-items:center;color:var(--text-muted)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:22px;height:22px"><rect x="3" y="4" width="18" height="12" rx="2"/></svg></div>`},
+        {key:"name",label:t("models.modelName"),value:r=>r.m.name,sort:r=>r.m.name,render:r=>`<button class="link-btn" data-view="${r.m.id}">${esc(r.m.name)}</button>`},
+        {key:"series",label:t("models.series"),value:r=>r.m.series},
+        {key:"speed",label:t("models.scanSpeed"),value:r=>r.m.scanSpeed,sort:r=>r.m.scanSpeed,render:r=>fmtNum(r.m.scanSpeed)},
+        {key:"iface",label:t("models.interface"),value:r=>r.m.interface},
+        {key:"linked",label:t("models.linked"),value:r=>r.linked,sort:r=>r.linked,render:r=>`<span class="badge under">${fmtNum(r.linked)}</span>`},
+        {key:"faults",label:t("models.linkedFaults"),value:r=>r.linkedF,sort:r=>r.linkedF,render:r=>`<span class="badge pending">${fmtNum(r.linkedF)}</span>`}
+      ],
+      rows,
+      emptyKey:"empty.models",
+      actions:r=>`
+        <button class="btn btn-ghost btn-sm" data-view="${r.m.id}">${t("common.view")}</button>
+        <button class="btn btn-ghost btn-sm" data-edit="${r.m.id}">${t("common.edit")}</button>
+        <button class="btn btn-danger btn-sm" data-del="${r.m.id}">${t("common.delete")}</button>
+      `,
+      getRowKey:r=>r.m.id
+    });
+    list.innerHTML=""; list.appendChild(tbl);
+    list.onclick = e=>{
+      const v = e.target.closest("[data-view]")?.dataset.view;
+      const ed = e.target.closest("[data-edit]")?.dataset.edit;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      if(v) openModelDetail(v);
+      if(ed) openModelForm(d.models.find(x=>x.id===ed));
+      if(dl) deleteModel(dl);
+    };
+  }
+  byId("addModel").onclick=()=>openModelForm();
+  render();
+
+  function openModelForm(m){
+    const editing = !!m;
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("models.modelName")} <span class="req">*</span></label><input id="f_name" value="${esc(m?.name||"")}"/><div class="err">${t("common.required")}</div></div>
+        <div class="field"><label>${t("models.series")}</label><input id="f_series" value="${esc(m?.series||"")}"/></div>
+        <div class="field"><label>${t("models.manufacturer")}</label><input id="f_manu" value="${esc(m?.manufacturer||"Digital Check")}"/></div>
+        <div class="field"><label>${t("models.scanSpeed")}</label><input id="f_speed" type="number" value="${m?.scanSpeed||""}"/></div>
+        <div class="field full"><label>${t("models.interface")}</label><input id="f_iface" value="${esc(m?.interface||"")}"/></div>
+        <div class="field full"><label>${t("models.features")}</label><input id="f_feat" value="${esc((m?.features||[]).join(", "))}"/></div>
+        <div class="field full"><label>${t("common.description")}</label><textarea id="f_desc">${esc(m?.description||"")}</textarea></div>
+        <div class="field full"><label>${t("models.image")}</label><input id="f_img" type="file" accept="image/*"/></div>
+        <div class="field full"><label>${t("common.notes")}</label><textarea id="f_notes">${esc(m?.notes||"")}</textarea></div>
+      </div>
+    `;
+    openModal({
+      title: editing? t("common.edit") : t("common.add"),
+      body,
+      footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        let imageData = m?.image || "";
+        byId("f_img").onchange = e=>{
+          const f = e.target.files[0]; if(!f) return;
+          const r = new FileReader();
+          r.onload = ev=>{ imageData = ev.target.result; };
+          r.readAsDataURL(f);
+        };
+        byId("saveBtn").onclick=()=>{
+          const name = byId("f_name").value.trim();
+          if(!name){ byId("f_name").parentElement.classList.add("invalid"); return; }
+          const data = {
+            id: m?.id || uid(),
+            name,
+            series: byId("f_series").value.trim(),
+            manufacturer: byId("f_manu").value.trim() || "Digital Check",
+            description: byId("f_desc").value.trim(),
+            scanSpeed: Number(byId("f_speed").value)||0,
+            interface: byId("f_iface").value.trim(),
+            features: byId("f_feat").value.split(",").map(s=>s.trim()).filter(Boolean),
+            image: imageData,
+            notes: byId("f_notes").value.trim()
+          };
+          if(editing){ const i = d.models.findIndex(x=>x.id===m.id); d.models[i]=data; }
+          else d.models.push(data);
+          Store.save();
+          auditLog(editing?"update_model":"create_model", data.name);
+          closeModal(); render();
+          toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  }
+  function deleteModel(id){
+    const linked = d.diagnoses.filter(x=>x.modelId===id).length;
+    const msg = linked>0 ? t("confirm.cascade",{n:linked}) : t("confirm.delete");
+    confirmDialog(msg, ()=>{
+      d.diagnoses = d.diagnoses.filter(x=>x.modelId!==id);
+      d.faultTypes.forEach(f=>{ f.models = (f.models||[]).filter(m=>m!==id); });
+      d.models = d.models.filter(x=>x.id!==id);
+      Store.save();
+      auditLog("delete_model", id);
+      render();
+      toast(t("toast.deleted"),"success");
+    });
+  }
+  function openModelDetail(id){
+    const m = d.models.find(x=>x.id===id); if(!m) return;
+    const linked = d.diagnoses.filter(x=>x.modelId===id);
+    const linkedF = d.faultTypes.filter(f=>(f.models||[]).includes(id));
+    const linkedG = d.kb ? [] : [];
+    const kbArticles = (d.kb||[]).filter(a=>(a.models||[]).includes(id));
+    openDrawer(`
+      <div class="drawer-head"><h3>${t("models.detail")}: ${esc(m.name)}</h3><button class="close" data-close>✕</button></div>
+      <div class="drawer-body">
+        <div class="row mb-12">${m.image?`<img src="${m.image}" style="width:96px;height:96px;border-radius:12px;object-fit:cover;border:1px solid var(--border)"/>`:""}</div>
+        <p><b>${t("models.series")}:</b> ${esc(m.series||"—")}</p>
+        <p><b>${t("models.manufacturer")}:</b> ${esc(m.manufacturer||"—")}</p>
+        <p><b>${t("models.scanSpeed")}:</b> ${fmtNum(m.scanSpeed)}</p>
+        <p><b>${t("models.interface")}:</b> ${esc(m.interface||"—")}</p>
+        <p><b>${t("common.description")}:</b> ${esc(m.description||"—")}</p>
+        <p><b>${t("models.features")}:</b> ${(m.features||[]).map(f=>`<span class="tag">${esc(f)}</span>`).join("")||"—"}</p>
+        <hr class="sep"/>
+        <h4>${t("models.linkedFaults")} (${linkedF.length})</h4>
+        <div>${linkedF.length?linkedF.map(f=>`<span class="badge pending">${esc(tb(f.name))}</span>`).join(" "):`<div class="muted small">${t("common.none")}</div>`}</div>
+        <hr class="sep"/>
+        <h4>${t("models.linked")} (${linked.length})</h4>
+        <div>${linked.length?linked.slice(0,10).map(r=>`<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)"><span>${esc(r.serial)}</span><span class="badge ${r.status}">${t("status."+r.status)}</span></div>`).join(""):`<div class="muted small">${t("common.none")}</div>`}</div>
+        <hr class="sep"/>
+        <h4>${t("models.linkedGuides")} (${kbArticles.length})</h4>
+        <div>${kbArticles.length?kbArticles.map(a=>`<div class="mb-8"><b>${esc(tb(a.title))}</b><div class="small muted">${esc(tb(a.symptoms))}</div></div>`).join(""):`<div class="muted small">${t("common.none")}</div>`}</div>
+      </div>
+    `);
+  }
+};
+
+/* ---------- FAULTS ---------- */
+ROUTES.faults = function(c){
+  const d = Store.get();
+  const filter = {cat:"",model:"",sev:""};
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("faults.title")}</h1><div class="sub">${t("faults.sub")}</div></div><div class="spacer"></div><button class="btn btn-primary" id="addFault">+ ${t("common.add")}</button></div>
+    <div class="table-toolbar mb-12">
+      <select id="fCat"><option value="">${t("faults.filterCat")}</option>${Object.keys(I18N.en).filter(k=>k.startsWith("cat.")).map(k=>`<option value="${k.slice(4)}">${t(k)}</option>`).join("")}</select>
+      <select id="fModel"><option value="">${t("faults.filterModel")}</option>${d.models.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select>
+      <select id="fSev"><option value="">${t("faults.filterSev")}</option>${["low","medium","high","critical"].map(s=>`<option value="${s}">${t("severity."+s)}</option>`).join("")}</select>
+    </div>
+    <div id="faultsList"></div>
+  `;
+  function render(){
+    const rows = d.faultTypes.filter(f=>{
+      if(filter.cat && f.category!==filter.cat) return false;
+      if(filter.model && !(f.models||[]).includes(filter.model)) return false;
+      if(filter.sev && f.severity!==filter.sev) return false;
+      return true;
+    });
+    const list = byId("faultsList");
+    const tbl = buildTable({
+      columns:[
+        {key:"name",label:t("faults.faultName"),value:r=>tb(r.name),sort:r=>tb(r.name)},
+        {key:"cat",label:t("faults.category"),value:r=>t("cat."+r.category),sort:r=>r.category},
+        {key:"sev",label:t("faults.severity"),value:r=>t("severity."+r.severity),sort:r=>r.severity,render:r=>`<span class="badge ${r.severity}">${t("severity."+r.severity)}</span>`},
+        {key:"models",label:t("faults.applicable"),value:r=>(r.models||[]).length,render:r=>(r.models||[]).map(id=>{const m=d.models.find(m=>m.id===id);return m?`<span class="tag">${esc(m.name)}</span>`:"";}).join("")},
+        {key:"sym",label:t("faults.symptoms"),value:r=>tb(r.symptoms),render:r=>`<div class="small">${esc(tb(r.symptoms)||"—")}</div>`}
+      ],
+      rows,
+      emptyKey:"empty.faults",
+      actions:r=>`
+        <button class="btn btn-ghost btn-sm" data-edit="${r.id}">${t("common.edit")}</button>
+        <button class="btn btn-danger btn-sm" data-del="${r.id}">${t("common.delete")}</button>
+      `,
+      getRowKey:r=>r.id
+    });
+    list.innerHTML=""; list.appendChild(tbl);
+    list.onclick = e=>{
+      const ed = e.target.closest("[data-edit]")?.dataset.edit;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      if(ed) openFaultForm(d.faultTypes.find(x=>x.id===ed));
+      if(dl) deleteFault(dl);
+    };
+  }
+  byId("fCat").onchange=e=>{filter.cat=e.target.value;render();};
+  byId("fModel").onchange=e=>{filter.model=e.target.value;render();};
+  byId("fSev").onchange=e=>{filter.sev=e.target.value;render();};
+  byId("addFault").onclick=()=>openFaultForm();
+  render();
+
+  function openFaultForm(f){
+    const editing = !!f;
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("faults.faultName")} EN <span class="req">*</span></label><input id="f_name_en" value="${esc(f?.name?.en||"")}"/></div>
+        <div class="field"><label>${t("faults.faultName")} AR <span class="req">*</span></label><input id="f_name_ar" value="${esc(f?.name?.ar||"")}"/></div>
+        <div class="field"><label>${t("faults.category")}</label><select id="f_cat">${Object.keys(I18N.en).filter(k=>k.startsWith("cat.")).map(k=>`<option value="${k.slice(4)}" ${f?.category===k.slice(4)?"selected":""}>${t(k)}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("faults.severity")}</label><select id="f_sev">${["low","medium","high","critical"].map(s=>`<option value="${s}" ${f?.severity===s?"selected":""}>${t("severity."+s)}</option>`).join("")}</select></div>
+        <div class="field full"><label>${t("faults.applicable")}</label><div id="f_models" class="chip-list">${d.models.map(m=>`<label class="chip"><input type="checkbox" value="${m.id}" ${(f?.models||[]).includes(m.id)?"checked":""}/> ${esc(m.name)}</label>`).join("")}</div></div>
+        <div class="field full"><label>${t("faults.symptoms")} EN</label><textarea id="f_sym_en">${esc(f?.symptoms?.en||"")}</textarea></div>
+        <div class="field full"><label>${t("faults.symptoms")} AR</label><textarea id="f_sym_ar">${esc(f?.symptoms?.ar||"")}</textarea></div>
+        <div class="field full"><label>${t("common.description")} EN</label><textarea id="f_desc_en">${esc(f?.description?.en||"")}</textarea></div>
+        <div class="field full"><label>${t("common.description")} AR</label><textarea id="f_desc_ar">${esc(f?.description?.ar||"")}</textarea></div>
+      </div>
+    `;
+    openModal({title:editing?t("common.edit"):t("common.add"),body,wide:true,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        byId("saveBtn").onclick=()=>{
+          const en = byId("f_name_en").value.trim();
+          const ar = byId("f_name_ar").value.trim();
+          if(!en || !ar){ toast(t("common.required"),"error"); return; }
+          const models = Array.from(byId("f_models").querySelectorAll("input:checked")).map(i=>i.value);
+          const data = {
+            id:f?.id||uid(),
+            name:{en,ar},
+            category:byId("f_cat").value,
+            severity:byId("f_sev").value,
+            models,
+            symptoms:{en:byId("f_sym_en").value.trim(),ar:byId("f_sym_ar").value.trim()},
+            description:{en:byId("f_desc_en").value.trim(),ar:byId("f_desc_ar").value.trim()}
+          };
+          if(editing){ const i=d.faultTypes.findIndex(x=>x.id===f.id); d.faultTypes[i]=data; }
+          else d.faultTypes.push(data);
+          Store.save();
+          auditLog(editing?"update_fault":"create_fault", data.name.en);
+          closeModal(); render();
+          toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  }
+  function deleteFault(id){
+    const linked = d.diagnoses.filter(x=>x.faultId===id).length;
+    confirmDialog(linked>0?t("confirm.cascade",{n:linked}):t("confirm.delete"),()=>{
+      d.diagnoses = d.diagnoses.filter(x=>x.faultId!==id);
+      d.faultTypes = d.faultTypes.filter(x=>x.id!==id);
+      Store.save();
+      auditLog("delete_fault",id);
+      render();
+      toast(t("toast.deleted"),"success");
+    });
+  }
+};
+
+/* ---------- DIAGNOSIS (CORE) ---------- */
+ROUTES.diagnosis = function(c){
+  const d = Store.get();
+  const filter = {model:"",fault:"",status:"",from:"",to:"",code:""};
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("diag.title")}</h1><div class="sub">${t("diag.sub")}</div></div><div class="spacer"></div><button class="btn btn-primary" id="addDiag">+ ${t("common.add")}</button></div>
+    <div class="grid cols-4 mb-12" id="counters"></div>
+    <div class="table-toolbar">
+      <input class="search-input" id="q" placeholder="${t("common.search")}…"/>
+      <select id="fModel"><option value="">${t("diag.model")}: ${t("common.all")}</option>${d.models.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select>
+      <select id="fFault"><option value="">${t("diag.fault")}: ${t("common.all")}</option>${d.faultTypes.map(f=>`<option value="${f.id}">${esc(tb(f.name))}</option>`).join("")}</select>
+      <select id="fStatus"><option value="">${t("common.status")}: ${t("common.all")}</option>${["pending","under","waiting","repaired","replaced","unrepairable"].map(s=>`<option value="${s}">${t("status."+s)}</option>`).join("")}</select>
+      <input type="date" id="fFrom"/>
+      <input type="date" id="fTo"/>
+      <input id="fCode" placeholder="${t("diag.errorCode")}"/>
+    </div>
+    <div id="diagList"></div>
+  `;
+  function counters(){
+    const byStatus = {};
+    ["pending","under","waiting","repaired","replaced","unrepairable"].forEach(s=>byStatus[s]=0);
+    d.diagnoses.forEach(x=>byStatus[x.status]=(byStatus[x.status]||0)+1);
+    const byModel = {};
+    d.diagnoses.forEach(x=>{const m=d.models.find(m=>m.id===x.modelId);const k=m?m.name:"?";byModel[k]=(byModel[k]||0)+1;});
+    byId("counters").innerHTML = `
+      <div class="kpi"><div class="ic" style="background:#0ea5e9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2h6v4H9zM5 6h14v16H5z"/></svg></div><div><div class="v">${fmtNum(d.diagnoses.length)}</div><div class="l">${t("common.total")}</div></div></div>
+      <div class="kpi"><div class="ic" style="background:#f59e0b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg></div><div><div class="v">${fmtNum(byStatus.pending)}</div><div class="l">${t("status.pending")}</div></div></div>
+      <div class="kpi"><div class="ic" style="background:#2563eb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div><div><div class="v">${fmtNum(byStatus.under)}</div><div class="l">${t("status.under")}</div></div></div>
+      <div class="kpi"><div class="ic" style="background:#10b981"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div><div><div class="v">${fmtNum(byStatus.repaired+byStatus.replaced)}</div><div class="l">${t("dash.kpi.resolved")}</div></div></div>
+    `;
+  }
+  function render(){
+    counters();
+    let rows = d.diagnoses.slice();
+    if(filter.model) rows = rows.filter(r=>r.modelId===filter.model);
+    if(filter.fault) rows = rows.filter(r=>r.faultId===filter.fault);
+    if(filter.status) rows = rows.filter(r=>r.status===filter.status);
+    if(filter.from) rows = rows.filter(r=>(r.dateReported||"")>=filter.from);
+    if(filter.to) rows = rows.filter(r=>(r.dateReported||"")<=filter.to);
+    if(filter.code) rows = rows.filter(r=>(r.errorCode||"").toLowerCase().includes(filter.code.toLowerCase()));
+    const q = byId("q").value.toLowerCase();
+    if(q) rows = rows.filter(r=>{
+      const m=d.models.find(m=>m.id===r.modelId); const f=d.faultTypes.find(f=>f.id===r.faultId);
+      return [r.serial,r.errorCode,m?.name,tb(f?.name)].some(v=>String(v||"").toLowerCase().includes(q));
+    });
+    const list = byId("diagList");
+    const tbl = buildTable({
+      columns:[
+        {key:"serial",label:t("diag.serial"),value:r=>r.serial,sort:r=>r.serial},
+        {key:"model",label:t("diag.model"),value:r=>{const m=d.models.find(m=>m.id===r.modelId);return m?m.name:"";},sort:r=>{const m=d.models.find(m=>m.id===r.modelId);return m?m.name:"";}},
+        {key:"fault",label:t("diag.fault"),value:r=>{const f=d.faultTypes.find(f=>f.id===r.faultId);return f?tb(f.name):"";}},
+        {key:"err",label:t("diag.errorCode"),value:r=>r.errorCode},
+        {key:"status",label:t("common.status"),value:r=>t("status."+r.status),sort:r=>r.status,render:r=>`<span class="badge ${r.status}">${t("status."+r.status)}</span>`},
+        {key:"tech",label:t("diag.technician"),value:r=>{const t=d.technicians.find(t=>t.id===r.technician);return t?t.name:"";}},
+        {key:"reported",label:t("diag.dateReported"),value:r=>r.dateReported,sort:r=>r.dateReported,render:r=>fmtDate(r.dateReported)}
+      ],
+      rows,
+      emptyKey:"empty.diag",
+      actions:r=>`
+        <button class="btn btn-ghost btn-sm" data-view="${r.id}">${t("common.view")}</button>
+        <button class="btn btn-ghost btn-sm" data-status="${r.id}">↻</button>
+        <button class="btn btn-ghost btn-sm" data-dup="${r.id}">${t("common.duplicateRecord")}</button>
+        <button class="btn btn-ghost btn-sm" data-edit="${r.id}">${t("common.edit")}</button>
+        <button class="btn btn-danger btn-sm" data-del="${r.id}">${t("common.delete")}</button>
+      `,
+      getRowKey:r=>r.id
+    });
+    list.innerHTML=""; list.appendChild(tbl);
+    list.onclick = e=>{
+      const v = e.target.closest("[data-view]")?.dataset.view;
+      const ed = e.target.closest("[data-edit]")?.dataset.edit;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      const st = e.target.closest("[data-status]")?.dataset.status;
+      const dp = e.target.closest("[data-dup]")?.dataset.dup;
+      if(v) openDiagDetail(v);
+      if(ed) openDiagForm(d.diagnoses.find(x=>x.id===ed));
+      if(dl) deleteDiag(dl);
+      if(st) quickStatus(st);
+      if(dp) duplicateDiag(dp);
+    };
+  }
+  ["fModel","fFault","fStatus","fFrom","fTo","fCode","q"].forEach(id=>{
+    byId(id).oninput = byId(id).onchange = e=>{
+      if(id==="q") {} else filter[id.slice(1).toLowerCase().replace("from","from").replace("to","to").replace("model","model").replace("fault","fault").replace("status","status").replace("code","code")] = e.target.value;
+      const map = {fModel:"model",fFault:"fault",fStatus:"status",fFrom:"from",fTo:"to",fCode:"code"};
+      if(map[id]) filter[map[id]] = e.target.value;
+      render();
+    };
+  });
+  byId("addDiag").onclick=()=>openDiagForm();
+  render();
+
+  function quickStatus(id){
+    const r = d.diagnoses.find(x=>x.id===id); if(!r) return;
+    const opts = ["pending","under","waiting","repaired","replaced","unrepairable"];
+    const body = `
+      <div class="field"><label>${t("common.status")}</label>
+        <select id="qs">${opts.map(s=>`<option value="${s}" ${r.status===s?"selected":""}>${t("status."+s)}</option>`).join("")}</select>
+      </div>
+      <div class="field mt-12"><label>${t("common.notes")}</label><textarea id="qn"></textarea></div>
+    `;
+    openModal({title:t("common.status"),body,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="qsSave">${t("common.save")}</button>`,
+      onReady:()=>{
+        byId("qsSave").onclick=()=>{
+          const ns = byId("qs").value;
+          r.status = ns;
+          r.history = r.history||[];
+          r.history.push({date:today(),status:ns,note:byId("qn").value.trim()});
+          if(ns==="repaired"||ns==="replaced") r.dateResolved = r.dateResolved || today();
+          Store.save();
+          auditLog("status_change", r.serial+" → "+t("status."+ns));
+          closeModal(); render();
+          toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  }
+  function duplicateDiag(id){
+    const r = d.diagnoses.find(x=>x.id===id); if(!r) return;
+    const copy = JSON.parse(JSON.stringify(r));
+    copy.id = uid();
+    copy.serial = copy.serial + "-COPY";
+    copy.status = "pending";
+    copy.history = [{date:today(),status:"pending",note:"Duplicated"}];
+    d.diagnoses.unshift(copy);
+    Store.save();
+    auditLog("duplicate_diag", copy.serial);
+    render();
+    toast(t("toast.copied"),"success");
+  }
+  function deleteDiag(id){
+    confirmDialog(t("confirm.delete"),()=>{
+      d.diagnoses = d.diagnoses.filter(x=>x.id!==id);
+      Store.save();
+      auditLog("delete_diag",id);
+      render();
+      toast(t("toast.deleted"),"success");
+    });
+  }
+  function openDiagForm(r){
+    const editing = !!r;
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("diag.serial")} <span class="req">*</span></label><input id="f_serial" value="${esc(r?.serial||"")}" autofocus/><div class="err">${t("common.required")}</div><div class="err" id="dupWarn" style="color:var(--warn)">${t("diag.warnDup")}</div></div>
+        <div class="field"><label>${t("diag.errorCode")}</label><input id="f_err" value="${esc(r?.errorCode||"")}"/></div>
+        <div class="field"><label>${t("diag.model")} <span class="req">*</span></label><select id="f_model"><option value="">—</option>${d.models.map(m=>`<option value="${m.id}" ${r?.modelId===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("diag.fault")} <span class="req">*</span></label><select id="f_fault"><option value="">—</option></select></div>
+        <div class="field"><label>${t("diag.bank")}</label><select id="f_bank"><option value="">—</option>${d.customers.map(c=>`<option value="${c.id}" ${r?.bank===c.id?"selected":""}>${esc(tb(c.bank))}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("diag.location")}</label><input id="f_loc" value="${esc(r?.location||"")}"/></div>
+        <div class="field"><label>${t("diag.dateReported")}</label><input id="f_dr" type="date" value="${esc(r?.dateReported||today())}"/></div>
+        <div class="field"><label>${t("diag.dateDiagnosed")}</label><input id="f_dd" type="date" value="${esc(r?.dateDiagnosed||"")}"/></div>
+        <div class="field"><label>${t("diag.dateResolved")}</label><input id="f_drs" type="date" value="${esc(r?.dateResolved||"")}"/></div>
+        <div class="field"><label>${t("common.status")}</label><select id="f_status">${["pending","under","waiting","repaired","replaced","unrepairable"].map(s=>`<option value="${s}" ${r?.status===s?"selected":""}>${t("status."+s)}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("diag.technician")}</label><select id="f_tech"><option value="">—</option>${d.technicians.map(t=>`<option value="${t.id}" ${r?.technician===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select></div>
+        <div class="field full"><label>${t("diag.rootCause")}</label><div class="form-grid"><div class="field"><input id="f_rc_en" placeholder="EN" value="${esc(r?.rootCause?.en||"")}"/></div><div class="field"><input id="f_rc_ar" placeholder="AR" value="${esc(r?.rootCause?.ar||"")}"/></div></div></div>
+        <div class="field full"><label>${t("diag.action")}</label><div class="form-grid"><div class="field"><input id="f_ac_en" placeholder="EN" value="${esc(r?.action?.en||"")}"/></div><div class="field"><input id="f_ac_ar" placeholder="AR" value="${esc(r?.action?.ar||"")}"/></div></div></div>
+        <div class="field full"><label>${t("diag.parts")}</label><div id="f_parts" class="chip-list">${d.parts.map(p=>`<label class="chip"><input type="checkbox" value="${p.id}" ${(r?.parts||[]).includes(p.id)?"checked":""}/> ${esc(tb(p.name))}</label>`).join("")}</div></div>
+        <div class="field full"><label>${t("common.notes")}</label><textarea id="f_notes">${esc(r?.notes||"")}</textarea></div>
+        <div class="field full"><label>${t("diag.attach")}</label><input id="f_att" type="file" accept="image/*" multiple/></div>
+        <div id="suggestBox"></div>
+      </div>
+    `;
+    openModal({title:editing?t("common.edit"):t("common.add"),body,wide:true,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        let attachments = r?.attachments?.slice() || [];
+        function refreshFaults(){
+          const mid = byId("f_model").value;
+          const sel = byId("f_fault");
+          const cur = r?.faultId;
+          const opts = d.faultTypes.filter(f=>!mid || (f.models||[]).includes(mid));
+          sel.innerHTML = `<option value="">—</option>`+opts.map(f=>`<option value="${f.id}" ${cur===f.id?"selected":""}>${esc(tb(f.name))}</option>`).join("");
+        }
+        byId("f_model").onchange = refreshFaults;
+        refreshFaults();
+
+        function checkSuggest(){
+          const err = byId("f_err").value.trim().toLowerCase();
+          const fid = byId("f_fault").value;
+          const articles = (d.kb||[]).filter(a=>{
+            if(fid && a.faultId===fid) return true;
+            if(err && (a.errorCodes||[]).some(c=>c.toLowerCase()===err)) return true;
+            return false;
+          });
+          const box = byId("suggestBox");
+          if(!articles.length){ box.innerHTML=""; return; }
+          box.innerHTML = `<div class="suggest-box"><h5>💡 ${t("diag.suggested")}</h5>${articles.slice(0,3).map(a=>`<div class="mb-8"><b>${esc(tb(a.title))}</b><ol>${(a.steps||[]).map(s=>`<li>${esc(tb(s))}</li>`).join("")}</ol></div>`).join("")}</div>`;
+        }
+        byId("f_err").oninput = checkSuggest;
+        byId("f_fault").onchange = checkSuggest;
+        checkSuggest();
+
+        byId("f_serial").oninput = ()=>{
+          const s = byId("f_serial").value.trim();
+          const dup = d.diagnoses.some(x=>x.serial===s && x.id!==r?.id && !["repaired","replaced"].includes(x.status));
+          byId("dupWarn").style.display = dup?"block":"none";
+        };
+        byId("f_att").onchange = e=>{
+          Array.from(e.target.files).forEach(f=>{
+            const r2 = new FileReader();
+            r2.onload = ev=>{ attachments.push(ev.target.result); };
+            r2.readAsDataURL(f);
+          });
+        };
+        byId("saveBtn").onclick=()=>{
+          const serial = byId("f_serial").value.trim();
+          const modelId = byId("f_model").value;
+          const faultId = byId("f_fault").value;
+          if(!serial){ byId("f_serial").parentElement.classList.add("invalid"); return; }
+          if(!modelId || !faultId){ toast(t("common.required"),"error"); return; }
+          const parts = Array.from(byId("f_parts").querySelectorAll("input:checked")).map(i=>i.value);
+          const data = {
+            id:r?.id||uid(),
+            serial,
+            modelId,faultId,
+            errorCode:byId("f_err").value.trim(),
+            bank:byId("f_bank").value,
+            branch:"",customer:"",
+            location:byId("f_loc").value.trim(),
+            dateReported:byId("f_dr").value,
+            dateDiagnosed:byId("f_dd").value,
+            dateResolved:byId("f_drs").value,
+            status:byId("f_status").value,
+            technician:byId("f_tech").value,
+            rootCause:{en:byId("f_rc_en").value.trim(),ar:byId("f_rc_ar").value.trim()},
+            action:{en:byId("f_ac_en").value.trim(),ar:byId("f_ac_ar").value.trim()},
+            parts,
+            notes:byId("f_notes").value.trim(),
+            attachments,
+            history:r?.history||[{date:today(),status:byId("f_status").value,note:"Created"}]
+          };
+          // Deduct parts stock
+          if(!editing){
+            parts.forEach(pid=>{
+              const p = d.parts.find(p=>p.id===pid);
+              if(p && p.qty>0) p.qty--;
+            });
+          }
+          if(editing){ const i=d.diagnoses.findIndex(x=>x.id===r.id); d.diagnoses[i]=data; }
+          else d.diagnoses.unshift(data);
+          Store.save();
+          auditLog(editing?"update_diag":"create_diag", data.serial);
+          closeModal(); render();
+          toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  }
+  function openDiagDetail(id){
+    const r = d.diagnoses.find(x=>x.id===id); if(!r) return;
+    const m = d.models.find(m=>m.id===r.modelId);
+    const f = d.faultTypes.find(f=>f.id===r.faultId);
+    const tech = d.technicians.find(t=>t.id===r.technician);
+    const bank = d.customers.find(c=>c.id===r.bank);
+    const parts = (r.parts||[]).map(pid=>d.parts.find(p=>p.id===pid)).filter(Boolean);
+    // Repeat failure detection
+    const repeats = d.diagnoses.filter(x=>x.serial===r.serial && x.id!==r.id);
+    openDrawer(`
+      <div class="drawer-head"><h3>${esc(r.serial)}</h3><div class="spacer" style="flex:1"></div><button class="btn btn-ghost btn-sm" data-print>${t("diag.jobCard")}</button><button class="close" data-close>✕</button></div>
+      <div class="drawer-body">
+        <div class="row mb-12">
+          <span class="badge ${r.status}">${t("status."+r.status)}</span>
+          ${repeats.length?`<span class="badge critical">${t("rep.repeatFail")}</span>`:""}
+        </div>
+        <p><b>${t("diag.model")}:</b> ${esc(m?.name||"—")}</p>
+        <p><b>${t("diag.fault")}:</b> ${esc(f?tb(f.name):"—")}</p>
+        <p><b>${t("diag.errorCode")}:</b> ${esc(r.errorCode||"—")}</p>
+        <p><b>${t("diag.bank")}:</b> ${esc(bank?tb(bank.bank):"—")}</p>
+        <p><b>${t("diag.location")}:</b> ${esc(r.location||"—")}</p>
+        <p><b>${t("diag.technician")}:</b> ${esc(tech?.name||"—")}</p>
+        <p><b>${t("diag.dateReported")}:</b> ${fmtDate(r.dateReported)}</p>
+        <p><b>${t("diag.dateDiagnosed")}:</b> ${fmtDate(r.dateDiagnosed)}</p>
+        <p><b>${t("diag.dateResolved")}:</b> ${fmtDate(r.dateResolved)}</p>
+        <hr class="sep"/>
+        <p><b>${t("diag.rootCause")}:</b> ${esc(tb(r.rootCause)||"—")}</p>
+        <p><b>${t("diag.action")}:</b> ${esc(tb(r.action)||"—")}</p>
+        <p><b>${t("diag.parts")}:</b> ${parts.length?parts.map(p=>`<span class="tag">${esc(tb(p.name))}</span>`).join(""):"—"}</p>
+        <p><b>${t("common.notes")}:</b> ${esc(r.notes||"—")}</p>
+        ${r.attachments?.length?`<hr class="sep"/><h4>${t("diag.attach")}</h4><div class="row">${r.attachments.map(a=>`<img src="${a}" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--border)"/>`).join("")}</div>`:""}
+        <hr class="sep"/>
+        <h4>${t("diag.history")}</h4>
+        <div class="timeline">${(r.history||[]).map(h=>`<div class="item"><div class="t">${fmtDate(h.date)}</div><div class="d"><span class="badge ${h.status}">${t("status."+h.status)}</span> ${esc(h.note||"")}</div></div>`).join("")||`<div class="muted small">${t("common.none")}</div>`}</div>
+        ${repeats.length?`<hr class="sep"/><h4>${t("rep.repeatFail")}</h4>${repeats.map(x=>`<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)"><span>${fmtDate(x.dateReported)}</span><span class="badge ${x.status}">${t("status."+x.status)}</span></div>`).join("")}`:""}
+      </div>
+    `);
+    byId("drawer").querySelector("[data-print]").onclick=()=>printJobCard(r);
+  }
+  function printJobCard(r){
+    const m = d.models.find(m=>m.id===r.modelId);
+    const f = d.faultTypes.find(f=>f.id===r.faultId);
+    const tech = d.technicians.find(t=>t.id===r.technician);
+    const bank = d.customers.find(c=>c.id===r.bank);
+    const w = window.open("","_blank");
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${r.serial}</title>
+    <style>body{font-family:${Store.get().settings.lang==="ar"?"Cairo":"Inter"},sans-serif;padding:24px;color:#000}
+    h1{margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #ccc;padding:6px 8px;text-align:start;font-size:13px}
+    .head{border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px}</style></head><body>
+    <div class="head"><h2>${esc(tb(d.settings.company))}</h2><div>${t("diag.jobCard")}</div></div>
+    <h1>${esc(r.serial)}</h1>
+    <table>
+      <tr><th>${t("diag.model")}</th><td>${esc(m?.name||"—")}</td><th>${t("diag.fault")}</th><td>${esc(f?tb(f.name):"—")}</td></tr>
+      <tr><th>${t("diag.errorCode")}</th><td>${esc(r.errorCode||"—")}</td><th>${t("common.status")}</th><td>${t("status."+r.status)}</td></tr>
+      <tr><th>${t("diag.bank")}</th><td>${esc(bank?tb(bank.bank):"—")}</td><th>${t("diag.technician")}</th><td>${esc(tech?.name||"—")}</td></tr>
+      <tr><th>${t("diag.dateReported")}</th><td>${fmtDate(r.dateReported)}</td><th>${t("diag.dateResolved")}</th><td>${fmtDate(r.dateResolved)}</td></tr>
+      <tr><th>${t("diag.rootCause")}</th><td colspan="3">${esc(tb(r.rootCause)||"—")}</td></tr>
+      <tr><th>${t("diag.action")}</th><td colspan="3">${esc(tb(r.action)||"—")}</td></tr>
+      <tr><th>${t("common.notes")}</th><td colspan="3">${esc(r.notes||"—")}</td></tr>
+    </table>
+    <h3 style="margin-top:16px">${t("diag.history")}</h3>
+    <table>${(r.history||[]).map(h=>`<tr><td>${fmtDate(h.date)}</td><td>${t("status."+h.status)}</td><td>${esc(h.note||"")}</td></tr>`).join("")}</table>
+    <script>window.onload=()=>{window.print();}<\/script>
+    </body></html>`);
+    w.document.close();
+  }
+};
+
+/* ---------- REPORTS ---------- */
+ROUTES.reports = function(c){
+  const d = Store.get();
+  const filter = {serial:"",model:"",fault:"",status:"",code:"",bank:"",tech:"",from:"",to:""};
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("rep.title")}</h1><div class="sub">${t("rep.sub")}</div></div></div>
+    <div class="card mb-16"><div class="card-body">
+      <div class="form-grid">
+        <div class="field"><label>${t("rep.searchSerial")}</label><input id="r_serial"/></div>
+        <div class="field"><label>${t("diag.model")}</label><select id="r_model"><option value="">${t("common.all")}</option>${d.models.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("diag.fault")}</label><select id="r_fault"><option value="">${t("common.all")}</option>${d.faultTypes.map(f=>`<option value="${f.id}">${esc(tb(f.name))}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("common.status")}</label><select id="r_status"><option value="">${t("common.all")}</option>${["pending","under","waiting","repaired","replaced","unrepairable"].map(s=>`<option value="${s}">${t("status."+s)}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("diag.errorCode")}</label><input id="r_code"/></div>
+        <div class="field"><label>${t("diag.bank")}</label><select id="r_bank"><option value="">${t("common.all")}</option>${d.customers.map(c=>`<option value="${c.id}">${esc(tb(c.bank))}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("diag.technician")}</label><select id="r_tech"><option value="">${t("common.all")}</option>${d.technicians.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("diag.dateReported")} ≥</label><input id="r_from" type="date"/></div>
+        <div class="field"><label>${t("diag.dateReported")} ≤</label><input id="r_to" type="date"/></div>
+      </div>
+      <div class="row mt-12">
+        <button class="btn btn-primary" id="applyBtn">${t("common.filter")}</button>
+        <button class="btn btn-ghost" id="resetBtn">${t("common.reset")}</button>
+        <div class="spacer" style="flex:1"></div>
+        <button class="btn btn-ghost" id="expXlsx">${t("rep.exportXlsx")}</button>
+        <button class="btn btn-ghost" id="expCsv">${t("rep.exportCsv")}</button>
+        <button class="btn btn-ghost" id="expJson">${t("rep.exportJson")}</button>
+        <button class="btn btn-ghost" id="expPrint">${t("rep.exportPrint")}</button>
+      </div>
+    </div></div>
+    <div id="repSummary"></div>
+    <div id="repResults" class="mt-16"></div>
+  `;
+  let results = [];
+  function apply(){
+    filter.serial = byId("r_serial").value.trim().toLowerCase();
+    filter.model = byId("r_model").value;
+    filter.fault = byId("r_fault").value;
+    filter.status = byId("r_status").value;
+    filter.code = byId("r_code").value.trim().toLowerCase();
+    filter.bank = byId("r_bank").value;
+    filter.tech = byId("r_tech").value;
+    filter.from = byId("r_from").value;
+    filter.to = byId("r_to").value;
+    results = d.diagnoses.filter(r=>{
+      if(filter.serial && !r.serial.toLowerCase().includes(filter.serial)) return false;
+      if(filter.model && r.modelId!==filter.model) return false;
+      if(filter.fault && r.faultId!==filter.fault) return false;
+      if(filter.status && r.status!==filter.status) return false;
+      if(filter.code && !(r.errorCode||"").toLowerCase().includes(filter.code)) return false;
+      if(filter.bank && r.bank!==filter.bank) return false;
+      if(filter.tech && r.technician!==filter.tech) return false;
+      if(filter.from && (r.dateReported||"")<filter.from) return false;
+      if(filter.to && (r.dateReported||"")>filter.to) return false;
+      return true;
+    });
+    renderSummary();
+    renderResults();
+  }
+  function renderSummary(){
+    const byModel={},byFault={},byStatus={},byMonth={};
+    results.forEach(r=>{
+      const m=d.models.find(m=>m.id===r.modelId); const k1=m?m.name:"?"; byModel[k1]=(byModel[k1]||0)+1;
+      const f=d.faultTypes.find(f=>f.id===r.faultId); const k2=f?tb(f.name):"?"; byFault[k2]=(byFault[k2]||0)+1;
+      const k3=t("status."+r.status); byStatus[k3]=(byStatus[k3]||0)+1;
+      const k4=(r.dateReported||"").slice(0,7)||"?"; byMonth[k4]=(byMonth[k4]||0)+1;
+    });
+    const group = (title,obj)=>`<div class="card mb-12"><div class="card-head"><h3>${title}</h3></div><div class="card-body">${Object.entries(obj).map(([k,v])=>`<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)"><span>${esc(k)}</span><span class="badge under">${fmtNum(v)}</span></div>`).join("")||`<div class="muted small">${t("common.none")}</div>`}</div></div>`;
+    byId("repSummary").innerHTML = `<h3 class="mb-8">${t("rep.summary")}</h3><div class="grid cols-2">${group(t("rep.byModel"),byModel)+group(t("rep.byFault"),byFault)+group(t("rep.byStatus"),byStatus)+group(t("rep.byMonth"),byMonth)}</div>`;
+  }
+  function renderResults(){
+    const list = byId("repResults");
+    const tbl = buildTable({
+      columns:[
+        {key:"serial",label:t("diag.serial"),value:r=>r.serial},
+        {key:"model",label:t("diag.model"),value:r=>{const m=d.models.find(m=>m.id===r.modelId);return m?m.name:"";}},
+        {key:"fault",label:t("diag.fault"),value:r=>{const f=d.faultTypes.find(f=>f.id===r.faultId);return f?tb(f.name):"";}},
+        {key:"err",label:t("diag.errorCode"),value:r=>r.errorCode},
+        {key:"status",label:t("common.status"),value:r=>t("status."+r.status),render:r=>`<span class="badge ${r.status}">${t("status."+r.status)}</span>`},
+        {key:"reported",label:t("diag.dateReported"),value:r=>r.dateReported,render:r=>fmtDate(r.dateReported)}
+      ],
+      rows:results,
+      emptyKey:"common.noResults",
+      actions:r=>{
+        const repeats = d.diagnoses.filter(x=>x.serial===r.serial && x.id!==r.id).length;
+        return `<button class="btn btn-ghost btn-sm" data-view="${r.id}">${t("common.view")}</button>${repeats?`<span class="badge critical" style="margin-inline-start:6px">${t("rep.repeatFail")}</span>`:""}`;
+      },
+      getRowKey:r=>r.id
+    });
+    list.innerHTML=""; list.appendChild(tbl);
+    list.onclick = e=>{
+      const v = e.target.closest("[data-view]")?.dataset.view;
+      if(v){
+        // reuse diag detail
+        const m = d.models.find(m=>m.id===d.diagnoses.find(x=>x.id===v)?.modelId);
+        // Open a simple drawer
+        const r = d.diagnoses.find(x=>x.id===v); if(!r) return;
+        const f = d.faultTypes.find(f=>f.id===r.faultId);
+        openDrawer(`
+          <div class="drawer-head"><h3>${esc(r.serial)}</h3><button class="close" data-close>✕</button></div>
+          <div class="drawer-body">
+            <p><b>${t("diag.model")}:</b> ${esc(m?.name||"—")}</p>
+            <p><b>${t("diag.fault")}:</b> ${esc(f?tb(f.name):"—")}</p>
+            <p><b>${t("diag.errorCode")}:</b> ${esc(r.errorCode||"—")}</p>
+            <p><b>${t("common.status")}:</b> <span class="badge ${r.status}">${t("status."+r.status)}</span></p>
+            <p><b>${t("diag.dateReported")}:</b> ${fmtDate(r.dateReported)}</p>
+            <p><b>${t("diag.rootCause")}:</b> ${esc(tb(r.rootCause)||"—")}</p>
+            <p><b>${t("diag.action")}:</b> ${esc(tb(r.action)||"—")}</p>
+          </div>
+        `);
+      }
+    };
+  }
+  byId("applyBtn").onclick = apply;
+  byId("resetBtn").onclick = ()=>{
+    ["r_serial","r_code","r_from","r_to"].forEach(id=>byId(id).value="");
+    ["r_model","r_fault","r_status","r_bank","r_tech"].forEach(id=>byId(id).value="");
+    apply();
+  };
+  byId("expXlsx").onclick = ()=>{
+    if(!results.length){ toast(t("common.noResults"),"warn"); return; }
+    const rows = results.map(r=>{
+      const m=d.models.find(m=>m.id===r.modelId); const f=d.faultTypes.find(f=>f.id===r.faultId);
+      const tech=d.technicians.find(t=>t.id===r.technician); const bank=d.customers.find(c=>c.id===r.bank);
+      return {
+        Serial:r.serial,
+        Model:m?.name||"",
+        Fault:f?tb(f.name):"",
+        ErrorCode:r.errorCode||"",
+        Status:t("status."+r.status),
+        Bank:bank?tb(bank.bank):"",
+        Location:r.location||"",
+        Technician:tech?.name||"",
+        DateReported:r.dateReported||"",
+        DateResolved:r.dateResolved||"",
+        RootCause:tb(r.rootCause),
+        Action:tb(r.action),
+        Notes:r.notes||""
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,"Diagnoses");
+    XLSX.writeFile(wb,"daltexit-diagnoses.xlsx");
+    toast(t("toast.exported"),"success");
+  };
+  byId("expCsv").onclick = ()=>{
+    if(!results.length){ toast(t("common.noResults"),"warn"); return; }
+    const rows = results.map(r=>{
+      const m=d.models.find(m=>m.id===r.modelId); const f=d.faultTypes.find(f=>f.id===r.faultId);
+      return [r.serial,m?.name||"",f?tb(f.name):"",r.errorCode||"",t("status."+r.status),r.dateReported||"",r.dateResolved||"",tb(r.rootCause),tb(r.action),r.notes||""].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",");
+    });
+    const csv = ["Serial,Model,Fault,ErrorCode,Status,DateReported,DateResolved,RootCause,Action,Notes",...rows].join("\n");
+    const blob = new Blob([csv],{type:"text/csv"});
+    const a = document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="daltexit-diagnoses.csv"; a.click();
+    toast(t("toast.exported"),"success");
+  };
+  byId("expJson").onclick = ()=>{
+    const blob = new Blob([JSON.stringify(results,null,2)],{type:"application/json"});
+    const a = document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="daltexit-diagnoses.json"; a.click();
+    toast(t("toast.exported"),"success");
+  };
+  byId("expPrint").onclick = ()=>window.print();
+  apply();
+};
+
+/* ---------- KNOWLEDGE BASE ---------- */
+ROUTES.kb = function(c){
+  const d = Store.get();
+  const filter = {q:"",model:"",tag:""};
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("kb.title")}</h1><div class="sub">${t("kb.sub")}</div></div><div class="spacer"></div><button class="btn btn-primary" id="addArt">+ ${t("common.add")}</button></div>
+    <div class="grid cols-2 mb-16">
+      <div class="card"><div class="card-head"><h3>${t("kb.title")}</h3></div><div class="card-body" id="articlesList"></div></div>
+      <div class="card"><div class="card-head"><h3>${t("kb.errorDict")}</h3><button class="btn btn-ghost btn-sm" id="addErr">+ ${t("common.add")}</button></div><div class="card-body" id="errList"></div></div>
+    </div>
+  `;
+  function renderArticles(){
+    const rows = (d.kb||[]).filter(a=>{
+      if(filter.q && !(tb(a.title)+tb(a.symptoms)+tb(a.causes)+(a.errorCodes||[]).join(" ")).toLowerCase().includes(filter.q.toLowerCase())) return false;
+      if(filter.model && !(a.models||[]).includes(filter.model)) return false;
+      if(filter.tag && !(a.tags||[]).includes(filter.tag)) return false;
+      return true;
+    });
+    const list = byId("articlesList");
+    list.innerHTML = `
+      <div class="table-toolbar">
+        <input class="search-input" id="kq" placeholder="${t("common.search")}…" value="${esc(filter.q)}"/>
+        <select id="km"><option value="">${t("common.all")}</option>${d.models.map(m=>`<option value="${m.id}" ${filter.model===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}</select>
+      </div>
+      ${rows.length?rows.map(a=>`
+        <div class="card mb-8" style="box-shadow:none">
+          <div class="card-body">
+            <div class="row"><h4 style="margin:0;flex:1">${esc(tb(a.title))}</h4>
+              <button class="btn btn-ghost btn-sm" data-edit="${a.id}">${t("common.edit")}</button>
+              <button class="btn btn-danger btn-sm" data-del="${a.id}">${t("common.delete")}</button>
+            </div>
+            <div class="small muted mt-8"><b>${t("kb.symptoms")}:</b> ${esc(tb(a.symptoms)||"—")}</div>
+            <div class="small muted mt-8"><b>${t("kb.causes")}:</b> ${esc(tb(a.causes)||"—")}</div>
+            <div class="mt-8"><b>${t("kb.steps")}:</b><ol style="margin:4px 0;padding-inline-start:20px">${(a.steps||[]).map(s=>`<li>${esc(tb(s))}</li>`).join("")}</ol></div>
+            <div class="mt-8">${(a.errorCodes||[]).map(c=>`<span class="tag">${esc(c)}</span>`).join("")} ${(a.tags||[]).map(t=>`<span class="tag">#${esc(t)}</span>`).join("")}</div>
+          </div>
+        </div>
+      `).join(""):`<div class="empty"><h4>${t("empty.kb")}</h4></div>`}
+    `;
+    byId("kq").oninput = e=>{filter.q=e.target.value;renderArticles();};
+    byId("km").onchange = e=>{filter.model=e.target.value;renderArticles();};
+    list.onclick = e=>{
+      const ed = e.target.closest("[data-edit]")?.dataset.edit;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      if(ed) openArticleForm((d.kb||[]).find(x=>x.id===ed));
+      if(dl) confirmDialog(t("confirm.delete"),()=>{ d.kb = d.kb.filter(x=>x.id!==dl); Store.save(); renderArticles(); toast(t("toast.deleted"),"success"); });
+    };
+  }
+  function renderErrors(){
+    const list = byId("errList");
+    list.innerHTML = (d.errorDict||[]).length?`<div class="table-wrap"><table><thead><tr><th>${t("kb.errorCode")}</th><th>${t("kb.meaning")}</th><th>${t("kb.fix")}</th><th></th></tr></thead><tbody>${d.errorDict.map(e=>`<tr><td><b>${esc(e.code)}</b></td><td>${esc(tb(e.meaning))}</td><td>${esc(tb(e.fix))}</td><td><button class="btn btn-danger btn-sm" data-edel="${e.id}">${t("common.delete")}</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="empty"><h4>${t("common.noData")}</h4></div>`;
+    list.onclick = e=>{
+      const dl = e.target.closest("[data-edel]")?.dataset.edel;
+      if(dl) confirmDialog(t("confirm.delete"),()=>{ d.errorDict = d.errorDict.filter(x=>x.id!==dl); Store.save(); renderErrors(); toast(t("toast.deleted"),"success"); });
+    };
+  }
+  byId("addArt").onclick=()=>openArticleForm();
+  byId("addErr").onclick=()=>openErrorForm();
+  renderArticles();
+  renderErrors();
+
+  function openArticleForm(a){
+    const editing = !!a;
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("kb.articleTitle")} EN <span class="req">*</span></label><input id="a_t_en" value="${esc(a?.title?.en||"")}"/></div>
+        <div class="field"><label>${t("kb.articleTitle")} AR <span class="req">*</span></label><input id="a_t_ar" value="${esc(a?.title?.ar||"")}"/></div>
+        <div class="field"><label>${t("kb.relatedModel")}</label><div id="a_models" class="chip-list">${d.models.map(m=>`<label class="chip"><input type="checkbox" value="${m.id}" ${(a?.models||[]).includes(m.id)?"checked":""}/> ${esc(m.name)}</label>`).join("")}</div></div>
+        <div class="field"><label>${t("kb.relatedFault")}</label><select id="a_fault"><option value="">—</option>${d.faultTypes.map(f=>`<option value="${f.id}" ${a?.faultId===f.id?"selected":""}>${esc(tb(f.name))}</option>`).join("")}</select></div>
+        <div class="field full"><label>${t("kb.relatedError")}</label><input id="a_err" value="${esc((a?.errorCodes||[]).join(", "))}"/></div>
+        <div class="field full"><label>${t("kb.symptoms")} EN</label><textarea id="a_sym_en">${esc(a?.symptoms?.en||"")}</textarea></div>
+        <div class="field full"><label>${t("kb.symptoms")} AR</label><textarea id="a_sym_ar">${esc(a?.symptoms?.ar||"")}</textarea></div>
+        <div class="field full"><label>${t("kb.causes")} EN</label><textarea id="a_cau_en">${esc(a?.causes?.en||"")}</textarea></div>
+        <div class="field full"><label>${t("kb.causes")} AR</label><textarea id="a_cau_ar">${esc(a?.causes?.ar||"")}</textarea></div>
+        <div class="field full"><label>${t("kb.steps")}</label><div id="a_steps"></div><button class="btn btn-ghost btn-sm mt-8" id="addStep">+ ${t("kb.addStep")}</button></div>
+        <div class="field full"><label>${t("kb.tools")} EN</label><textarea id="a_tools_en">${esc(a?.tools?.en||"")}</textarea></div>
+        <div class="field full"><label>${t("kb.tools")} AR</label><textarea id="a_tools_ar">${esc(a?.tools?.ar||"")}</textarea></div>
+        <div class="field full"><label>${t("kb.warnings")} EN</label><textarea id="a_warn_en">${esc(a?.warnings?.en||"")}</textarea></div>
+        <div class="field full"><label>${t("kb.warnings")} AR</label><textarea id="a_warn_ar">${esc(a?.warnings?.ar||"")}</textarea></div>
+        <div class="field"><label>${t("kb.tags")}</label><input id="a_tags" value="${esc((a?.tags||[]).join(", "))}"/></div>
+        <div class="field"><label>${t("kb.difficulty")}</label><select id="a_diff">${["low","medium","high"].map(s=>`<option value="${s}" ${a?.difficulty===s?"selected":""}>${t("severity."+s)}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("kb.time")}</label><input id="a_time" value="${esc(a?.time||"")}"/></div>
+      </div>
+    `;
+    openModal({title:editing?t("common.edit"):t("common.add"),body,wide:true,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        const steps = (a?.steps||[]).slice();
+        function renderSteps(){
+          byId("a_steps").innerHTML = steps.map((s,i)=>`<div class="row mb-8"><span style="min-width:24px">${i+1}.</span><input class="field" style="flex:1" value="${esc(tb(s))}" data-i="${i}"/><button class="btn btn-danger btn-sm" data-rm="${i}">✕</button></div>`).join("");
+          byId("a_steps").querySelectorAll("input").forEach(inp=>inp.oninput=e=>{
+            const i = Number(e.target.dataset.i);
+            const lang = Store.get().settings.lang;
+            if(typeof steps[i]==="string") steps[i] = {en:"",ar:""};
+            steps[i][lang] = e.target.value;
+          });
+          byId("a_steps").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{steps.splice(Number(b.dataset.rm),1);renderSteps();});
+        }
+        byId("addStep").onclick=()=>{steps.push({en:"",ar:""});renderSteps();};
+        renderSteps();
+        byId("saveBtn").onclick=()=>{
+          const en = byId("a_t_en").value.trim(); const ar = byId("a_t_ar").value.trim();
+          if(!en || !ar){ toast(t("common.required"),"error"); return; }
+          const models = Array.from(byId("a_models").querySelectorAll("input:checked")).map(i=>i.value);
+          const data = {
+            id:a?.id||uid(),
+            title:{en,ar},
+            models,
+            faultId:byId("a_fault").value,
+            errorCodes:byId("a_err").value.split(",").map(s=>s.trim()).filter(Boolean),
+            symptoms:{en:byId("a_sym_en").value.trim(),ar:byId("a_sym_ar").value.trim()},
+            causes:{en:byId("a_cau_en").value.trim(),ar:byId("a_cau_ar").value.trim()},
+            steps,
+            tools:{en:byId("a_tools_en").value.trim(),ar:byId("a_tools_ar").value.trim()},
+            warnings:{en:byId("a_warn_en").value.trim(),ar:byId("a_warn_ar").value.trim()},
+            tags:byId("a_tags").value.split(",").map(s=>s.trim()).filter(Boolean),
+            difficulty:byId("a_diff").value,
+            time:byId("a_time").value.trim()
+          };
+          d.kb = d.kb||[];
+          if(editing){ const i=d.kb.findIndex(x=>x.id===a.id); d.kb[i]=data; }
+          else d.kb.push(data);
+          Store.save();
+          auditLog(editing?"update_kb":"create_kb", data.title.en);
+          closeModal(); renderArticles();
+          toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  }
+  function openErrorForm(){
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("kb.errorCode")} <span class="req">*</span></label><input id="e_code"/></div>
+        <div class="field"></div>
+        <div class="field full"><label>${t("kb.meaning")} EN</label><input id="e_m_en"/></div>
+        <div class="field full"><label>${t("kb.meaning")} AR</label><input id="e_m_ar"/></div>
+        <div class="field full"><label>${t("kb.fix")} EN</label><input id="e_f_en"/></div>
+        <div class="field full"><label>${t("kb.fix")} AR</label><input id="e_f_ar"/></div>
+      </div>
+    `;
+    openModal({title:t("kb.errorDict"),body,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        byId("saveBtn").onclick=()=>{
+          const code = byId("e_code").value.trim();
+          if(!code){ toast(t("common.required"),"error"); return; }
+          d.errorDict = d.errorDict||[];
+          d.errorDict.push({id:uid(),code,meaning:{en:byId("e_m_en").value.trim(),ar:byId("e_m_ar").value.trim()},fix:{en:byId("e_f_en").value.trim(),ar:byId("e_f_ar").value.trim()}});
+          Store.save();
+          closeModal(); renderErrors();
+          toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  }
+};
+
+/* ---------- PARTS ---------- */
+ROUTES.parts = function(c){
+  const d = Store.get();
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("parts.title")}</h1></div><div class="spacer"></div><button class="btn btn-primary" id="addPart">+ ${t("common.add")}</button></div>
+    <div id="partsList"></div>
+  `;
+  function render(){
+    const list = byId("partsList");
+    const tbl = buildTable({
+      columns:[
+        {key:"name",label:t("parts.partName"),value:r=>tb(r.name)},
+        {key:"pn",label:t("parts.partNo"),value:r=>r.partNo},
+        {key:"compat",label:t("parts.compat"),value:r=>(r.models||[]).length,render:r=>(r.models||[]).map(id=>{const m=d.models.find(m=>m.id===id);return m?`<span class="tag">${esc(m.name)}</span>`:"";}).join("")},
+        {key:"qty",label:t("parts.qty"),value:r=>r.qty,sort:r=>r.qty,render:r=>{const low=r.qty<=r.min;return `<span class="badge ${low?"critical":"repaired"}">${fmtNum(r.qty)}${low?" "+t("parts.lowStock"):""}</span>`;}},
+        {key:"min",label:t("parts.min"),value:r=>r.min},
+        {key:"loc",label:t("parts.loc"),value:r=>r.location}
+      ],
+      rows:d.parts,
+      emptyKey:"empty.parts",
+      actions:r=>`<button class="btn btn-ghost btn-sm" data-edit="${r.id}">${t("common.edit")}</button><button class="btn btn-danger btn-sm" data-del="${r.id}">${t("common.delete")}</button>`,
+      getRowKey:r=>r.id
+    });
+    list.innerHTML=""; list.appendChild(tbl);
+    list.onclick = e=>{
+      const ed = e.target.closest("[data-edit]")?.dataset.edit;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      if(ed) openPartForm(d.parts.find(x=>x.id===ed));
+      if(dl) confirmDialog(t("confirm.delete"),()=>{ d.parts=d.parts.filter(x=>x.id!==dl); Store.save(); render(); toast(t("toast.deleted"),"success"); });
+    };
+  }
+  byId("addPart").onclick=()=>openPartForm();
+  render();
+  function openPartForm(p){
+    const editing = !!p;
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("parts.partName")} EN <span class="req">*</span></label><input id="p_n_en" value="${esc(p?.name?.en||"")}"/></div>
+        <div class="field"><label>${t("parts.partName")} AR <span class="req">*</span></label><input id="p_n_ar" value="${esc(p?.name?.ar||"")}"/></div>
+        <div class="field"><label>${t("parts.partNo")}</label><input id="p_pn" value="${esc(p?.partNo||"")}"/></div>
+        <div class="field"><label>${t("parts.qty")}</label><input id="p_qty" type="number" value="${p?.qty||0}"/></div>
+        <div class="field"><label>${t("parts.min")}</label><input id="p_min" type="number" value="${p?.min||0}"/></div>
+        <div class="field"><label>${t("parts.loc")}</label><input id="p_loc" value="${esc(p?.location||"")}"/></div>
+        <div class="field full"><label>${t("parts.compat")}</label><div id="p_models" class="chip-list">${d.models.map(m=>`<label class="chip"><input type="checkbox" value="${m.id}" ${(p?.models||[]).includes(m.id)?"checked":""}/> ${esc(m.name)}</label>`).join("")}</div></div>
+        <div class="field full"><label>${t("common.notes")}</label><textarea id="p_notes">${esc(p?.notes||"")}</textarea></div>
+      </div>
+    `;
+    openModal({title:editing?t("common.edit"):t("common.add"),body,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        byId("saveBtn").onclick=()=>{
+          const en=byId("p_n_en").value.trim(),ar=byId("p_n_ar").value.trim();
+          if(!en||!ar){ toast(t("common.required"),"error"); return; }
+          const models = Array.from(byId("p_models").querySelectorAll("input:checked")).map(i=>i.value);
+          const data = {id:p?.id||uid(),name:{en,ar},partNo:byId("p_pn").value.trim(),qty:Number(byId("p_qty").value)||0,min:Number(byId("p_min").value)||0,location:byId("p_loc").value.trim(),models,notes:byId("p_notes").value.trim()};
+          if(editing){const i=d.parts.findIndex(x=>x.id===p.id);d.parts[i]=data;} else d.parts.push(data);
+          Store.save(); closeModal(); render(); toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  }
+};
+
+/* ---------- MAINTENANCE ---------- */
+ROUTES.maintenance = function(c){
+  const d = Store.get();
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("maint.title")}</h1></div><div class="spacer"></div><button class="btn btn-primary" id="addTask">+ ${t("common.add")}</button></div>
+    <div id="maintList"></div>
+  `;
+  function render(){
+    const list = byId("maintList");
+    const tbl = buildTable({
+      columns:[
+        {key:"task",label:t("maint.task"),value:r=>tb(r.task)},
+        {key:"device",label:t("maint.device"),value:r=>r.device},
+        {key:"due",label:t("maint.due"),value:r=>r.due,sort:r=>r.due,render:r=>{const overdue=!r.done && r.due && r.due<today();return `${fmtDate(r.due)} ${overdue?`<span class="badge critical">${t("maint.overdue")}</span>`:""}`;}},
+        {key:"done",label:t("common.status"),value:r=>r.done?"done":"pending",render:r=>r.done?`<span class="badge repaired">✓</span>`:`<span class="badge pending">${t("status.pending")}</span>`}
+      ],
+      rows:d.maintenance,
+      emptyKey:"empty.maint",
+      actions:r=>`<button class="btn btn-ghost btn-sm" data-done="${r.id}">${t("maint.markDone")}</button><button class="btn btn-danger btn-sm" data-del="${r.id}">${t("common.delete")}</button>`,
+      getRowKey:r=>r.id
+    });
+    list.innerHTML=""; list.appendChild(tbl);
+    list.onclick = e=>{
+      const dn = e.target.closest("[data-done]")?.dataset.done;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      if(dn){ const t=d.maintenance.find(x=>x.id===dn); t.done=true; Store.save(); render(); }
+      if(dl) confirmDialog(t("confirm.delete"),()=>{ d.maintenance=d.maintenance.filter(x=>x.id!==dl); Store.save(); render(); toast(t("toast.deleted"),"success"); });
+    };
+  }
+  byId("addTask").onclick=()=>{
+    const body = `
+      <div class="form-grid">
+        <div class="field full"><label>${t("maint.task")} EN</label><input id="m_t_en"/></div>
+        <div class="field full"><label>${t("maint.task")} AR</label><input id="m_t_ar"/></div>
+        <div class="field"><label>${t("maint.device")}</label><input id="m_dev"/></div>
+        <div class="field"><label>${t("maint.due")}</label><input id="m_due" type="date"/></div>
+      </div>
+    `;
+    openModal({title:t("common.add"),body,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        byId("saveBtn").onclick=()=>{
+          const en=byId("m_t_en").value.trim(),ar=byId("m_t_ar").value.trim();
+          if(!en||!ar){ toast(t("common.required"),"error"); return; }
+          d.maintenance.push({id:uid(),task:{en,ar},device:byId("m_dev").value.trim(),due:byId("m_due").value,done:false});
+          Store.save(); closeModal(); render(); toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  };
+  render();
+};
+
+/* ---------- CUSTOMERS ---------- */
+ROUTES.customers = function(c){
+  const d = Store.get();
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("cust.title")}</h1></div><div class="spacer"></div><button class="btn btn-primary" id="addCust">+ ${t("common.add")}</button></div>
+    <div id="custList"></div>
+  `;
+  function render(){
+    const list = byId("custList");
+    const tbl = buildTable({
+      columns:[
+        {key:"bank",label:t("cust.bank"),value:r=>tb(r.bank)},
+        {key:"branch",label:t("cust.branch"),value:r=>tb(r.branch)},
+        {key:"contact",label:t("cust.contact"),value:r=>r.contact},
+        {key:"phone",label:t("cust.phone"),value:r=>r.phone},
+        {key:"addr",label:t("cust.address"),value:r=>r.address},
+        {key:"dev",label:t("cust.devices"),value:r=>r.devices,sort:r=>r.devices}
+      ],
+      rows:d.customers,
+      emptyKey:"empty.cust",
+      actions:r=>`<button class="btn btn-ghost btn-sm" data-edit="${r.id}">${t("common.edit")}</button><button class="btn btn-danger btn-sm" data-del="${r.id}">${t("common.delete")}</button>`,
+      getRowKey:r=>r.id
+    });
+    list.innerHTML=""; list.appendChild(tbl);
+    list.onclick = e=>{
+      const ed = e.target.closest("[data-edit]")?.dataset.edit;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      if(ed) openCustForm(d.customers.find(x=>x.id===ed));
+      if(dl) confirmDialog(t("confirm.delete"),()=>{ d.customers=d.customers.filter(x=>x.id!==dl); Store.save(); render(); toast(t("toast.deleted"),"success"); });
+    };
+  }
+  byId("addCust").onclick=()=>openCustForm();
+  render();
+  function openCustForm(x){
+    const editing = !!x;
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("cust.bank")} EN</label><input id="c_b_en" value="${esc(x?.bank?.en||"")}"/></div>
+        <div class="field"><label>${t("cust.bank")} AR</label><input id="c_b_ar" value="${esc(x?.bank?.ar||"")}"/></div>
+        <div class="field"><label>${t("cust.branch")} EN</label><input id="c_br_en" value="${esc(x?.branch?.en||"")}"/></div>
+        <div class="field"><label>${t("cust.branch")} AR</label><input id="c_br_ar" value="${esc(x?.branch?.ar||"")}"/></div>
+        <div class="field"><label>${t("cust.contact")}</label><input id="c_ct" value="${esc(x?.contact||"")}"/></div>
+        <div class="field"><label>${t("cust.phone")}</label><input id="c_ph" value="${esc(x?.phone||"")}"/></div>
+        <div class="field full"><label>${t("cust.address")}</label><input id="c_ad" value="${esc(x?.address||"")}"/></div>
+        <div class="field"><label>${t("cust.devices")}</label><input id="c_dv" type="number" value="${x?.devices||0}"/></div>
+      </div>
+    `;
+    openModal({title:editing?t("common.edit"):t("common.add"),body,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        byId("saveBtn").onclick=()=>{
+          const data = {id:x?.id||uid(),bank:{en:byId("c_b_en").value.trim(),ar:byId("c_b_ar").value.trim()},branch:{en:byId("c_br_en").value.trim(),ar:byId("c_br_ar").value.trim()},contact:byId("c_ct").value.trim(),phone:byId("c_ph").value.trim(),address:byId("c_ad").value.trim(),devices:Number(byId("c_dv").value)||0};
+          if(editing){const i=d.customers.findIndex(c=>c.id===x.id);d.customers[i]=data;} else d.customers.push(data);
+          Store.save(); closeModal(); render(); toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  }
+};
+
+/* ---------- TECHNICIANS ---------- */
+ROUTES.technicians = function(c){
+  const d = Store.get();
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("tech.title")}</h1></div><div class="spacer"></div><button class="btn btn-primary" id="addTech">+ ${t("common.add")}</button></div>
+    <div id="techList"></div>
+  `;
+  function render(){
+    const list = byId("techList");
+    const rows = d.technicians.map(t=>({...t,jobsCount:d.diagnoses.filter(r=>r.technician===t.id).length}));
+    const tbl = buildTable({
+      columns:[
+        {key:"name",label:t("common.name"),value:r=>r.name},
+        {key:"phone",label:t("cust.phone"),value:r=>r.phone},
+        {key:"spec",label:t("tech.specialization"),value:r=>r.specialization},
+        {key:"jobs",label:t("tech.jobs"),value:r=>r.jobsCount,sort:r=>r.jobsCount,render:r=>`<span class="badge under">${fmtNum(r.jobsCount)}</span>`}
+      ],
+      rows,
+      emptyKey:"empty.tech",
+      actions:r=>`<button class="btn btn-ghost btn-sm" data-edit="${r.id}">${t("common.edit")}</button><button class="btn btn-danger btn-sm" data-del="${r.id}">${t("common.delete")}</button>`,
+      getRowKey:r=>r.id
+    });
+    list.innerHTML=""; list.appendChild(tbl);
+    list.onclick = e=>{
+      const ed = e.target.closest("[data-edit]")?.dataset.edit;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      if(ed) openTechForm(d.technicians.find(x=>x.id===ed));
+      if(dl) confirmDialog(t("confirm.delete"),()=>{ d.technicians=d.technicians.filter(x=>x.id!==dl); Store.save(); render(); toast(t("toast.deleted"),"success"); });
+    };
+  }
+  byId("addTech").onclick=()=>openTechForm();
+  render();
+  function openTechForm(x){
+    const editing = !!x;
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("common.name")} <span class="req">*</span></label><input id="t_n" value="${esc(x?.name||"")}"/></div>
+        <div class="field"><label>${t("cust.phone")}</label><input id="t_p" value="${esc(x?.phone||"")}"/></div>
+        <div class="field full"><label>${t("tech.specialization")}</label><input id="t_s" value="${esc(x?.specialization||"")}"/></div>
+      </div>
+    `;
+    openModal({title:editing?t("common.edit"):t("common.add"),body,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        byId("saveBtn").onclick=()=>{
+          const n=byId("t_n").value.trim(); if(!n){ toast(t("common.required"),"error"); return; }
+          const data={id:x?.id||uid(),name:n,phone:byId("t_p").value.trim(),specialization:byId("t_s").value.trim(),jobs:0};
+          if(editing){const i=d.technicians.findIndex(t=>t.id===x.id);d.technicians[i]=data;} else d.technicians.push(data);
+          Store.save(); closeModal(); render(); toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  }
+};
+
+/* ---------- FIRMWARE ---------- */
+ROUTES.firmware = function(c){
+  const d = Store.get();
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("firm.title")}</h1></div><div class="spacer"></div><button class="btn btn-primary" id="addFirm">+ ${t("common.add")}</button></div>
+    <div id="firmList"></div>
+  `;
+  function render(){
+    const list = byId("firmList");
+    const tbl = buildTable({
+      columns:[
+        {key:"model",label:t("diag.model"),value:r=>{const m=d.models.find(m=>m.id===r.modelId);return m?m.name:"";}},
+        {key:"ver",label:t("firm.version"),value:r=>r.version},
+        {key:"rel",label:t("firm.release"),value:r=>tb(r.release)},
+        {key:"link",label:t("firm.link"),value:r=>tb(r.link)}
+      ],
+      rows:d.firmware,
+      emptyKey:"empty.firm",
+      actions:r=>`<button class="btn btn-ghost btn-sm" data-view="${r.id}">${t("common.view")}</button><button class="btn btn-danger btn-sm" data-del="${r.id}">${t("common.delete")}</button>`,
+      getRowKey:r=>r.id
+    });
+    list.innerHTML=""; list.appendChild(tbl);
+    list.onclick = e=>{
+      const v = e.target.closest("[data-view]")?.dataset.view;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      if(v){
+        const f=d.firmware.find(x=>x.id===v); const m=d.models.find(m=>m.id===f.modelId);
+        openDrawer(`
+          <div class="drawer-head"><h3>${esc(m?.name||"—")} v${esc(f.version)}</h3><button class="close" data-close>✕</button></div>
+          <div class="drawer-body">
+            <p><b>${t("firm.release")}:</b> ${esc(tb(f.release))}</p>
+            <p><b>${t("firm.link")}:</b> ${esc(tb(f.link))}</p>
+            <p><b>${t("firm.install")}:</b></p><div>${esc(tb(f.install)).replace(/\n/g,"<br>")}</div>
+          </div>
+        `);
+      }
+      if(dl) confirmDialog(t("confirm.delete"),()=>{ d.firmware=d.firmware.filter(x=>x.id!==dl); Store.save(); render(); toast(t("toast.deleted"),"success"); });
+    };
+  }
+  byId("addFirm").onclick=()=>{
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("diag.model")}</label><select id="f_m">${d.models.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></div>
+        <div class="field"><label>${t("firm.version")}</label><input id="f_v"/></div>
+        <div class="field full"><label>${t("firm.release")} EN</label><textarea id="f_r_en"></textarea></div>
+        <div class="field full"><label>${t("firm.release")} AR</label><textarea id="f_r_ar"></textarea></div>
+        <div class="field full"><label>${t("firm.link")} EN</label><input id="f_l_en"/></div>
+        <div class="field full"><label>${t("firm.link")} AR</label><input id="f_l_ar"/></div>
+        <div class="field full"><label>${t("firm.install")} EN</label><textarea id="f_i_en"></textarea></div>
+        <div class="field full"><label>${t("firm.install")} AR</label><textarea id="f_i_ar"></textarea></div>
+      </div>
+    `;
+    openModal({title:t("common.add"),body,wide:true,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        byId("saveBtn").onclick=()=>{
+          d.firmware.push({id:uid(),modelId:byId("f_m").value,version:byId("f_v").value.trim(),release:{en:byId("f_r_en").value.trim(),ar:byId("f_r_ar").value.trim()},link:{en:byId("f_l_en").value.trim(),ar:byId("f_l_ar").value.trim()},install:{en:byId("f_i_en").value.trim(),ar:byId("f_i_ar").value.trim()}});
+          Store.save(); closeModal(); render(); toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  };
+  render();
+};
+
+/* ---------- CHECKLISTS ---------- */
+ROUTES.checklists = function(c){
+  const d = Store.get();
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("check.title")}</h1></div><div class="spacer"></div><button class="btn btn-primary" id="addCl">+ ${t("common.add")}</button></div>
+    <div id="clList"></div>
+  `;
+  function render(){
+    const list = byId("clList");
+    list.innerHTML = (d.checklists||[]).length?(d.checklists||[]).map(cl=>{
+      const m = d.models.find(m=>m.id===cl.modelId);
+      return `<div class="card mb-12"><div class="card-head"><h3>${esc(tb(cl.name))} <span class="muted small">— ${esc(m?.name||"—")}</span></h3><div class="spacer" style="flex:1"></div><button class="btn btn-ghost btn-sm" data-run="${cl.id}">${t("check.run")}</button><button class="btn btn-danger btn-sm" data-del="${cl.id}">${t("common.delete")}</button></div><div class="card-body"><ol>${(cl.items||[]).map(i=>`<li>${esc(tb(i))}</li>`).join("")}</ol></div></div>`;
+    }).join(""):`<div class="empty"><h4>${t("empty.check")}</h4></div>`;
+    list.onclick = e=>{
+      const run = e.target.closest("[data-run]")?.dataset.run;
+      const dl = e.target.closest("[data-del]")?.dataset.del;
+      if(run){
+        const cl=d.checklists.find(x=>x.id===run);
+        openDrawer(`
+          <div class="drawer-head"><h3>${esc(tb(cl.name))}</h3><button class="close" data-close>✕</button></div>
+          <div class="drawer-body">${(cl.items||[]).map((i,idx)=>`<label class="row mb-8"><input type="checkbox"/> <span>${esc(tb(i))}</span></label>`).join("")}<hr class="sep"/><button class="btn btn-primary" id="doneBtn">${t("common.save")}</button></div>
+        `);
+        byId("doneBtn").onclick=()=>{ closeDrawer(); toast(t("toast.done"),"success"); };
+      }
+      if(dl) confirmDialog(t("confirm.delete"),()=>{ d.checklists=d.checklists.filter(x=>x.id!==dl); Store.save(); render(); toast(t("toast.deleted"),"success"); });
+    };
+  }
+  byId("addCl").onclick=()=>{
+    const body = `
+      <div class="form-grid">
+        <div class="field"><label>${t("common.name")} EN</label><input id="cl_n_en"/></div>
+        <div class="field"><label>${t("common.name")} AR</label><input id="cl_n_ar"/></div>
+        <div class="field full"><label>${t("diag.model")}</label><select id="cl_m">${d.models.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join("")}</select></div>
+        <div class="field full"><label>${t("check.items")} (one per line, EN | AR)</label><textarea id="cl_items" rows="8"></textarea></div>
+      </div>
+    `;
+    openModal({title:t("common.add"),body,footer:`<button class="btn btn-ghost" data-close>${t("common.cancel")}</button><button class="btn btn-primary" id="saveBtn">${t("common.save")}</button>`,
+      onReady:()=>{
+        byId("saveBtn").onclick=()=>{
+          const en=byId("cl_n_en").value.trim(),ar=byId("cl_n_ar").value.trim();
+          if(!en||!ar){ toast(t("common.required"),"error"); return; }
+          const items = byId("cl_items").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const [e,a]=l.split("|").map(s=>s.trim());return {en:e||l,ar:a||e||l};});
+          d.checklists = d.checklists||[];
+          d.checklists.push({id:uid(),name:{en,ar},modelId:byId("cl_m").value,items});
+          Store.save(); closeModal(); render(); toast(t("toast.saved"),"success");
+        };
+      }
+    });
+  };
+  render();
+};
+
+/* ---------- AUDIT ---------- */
+ROUTES.audit = function(c){
+  const d = Store.get();
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("audit.title")}</h1><div class="sub">${t("audit.sub")}</div></div></div>
+    <div id="auditList"></div>
+  `;
+  const list = byId("auditList");
+  const tbl = buildTable({
+    columns:[
+      {key:"when",label:t("audit.when"),value:r=>r.when,sort:r=>r.when,render:r=>fmtDate(r.when)+" "+new Date(r.when).toLocaleTimeString()},
+      {key:"who",label:t("audit.who"),value:r=>r.who},
+      {key:"what",label:t("audit.what"),value:r=>r.what},
+      {key:"target",label:t("audit.target"),value:r=>r.target}
+    ],
+    rows:d.audit,
+    emptyKey:"empty.audit"
+  });
+  list.appendChild(tbl);
+};
+
+/* ---------- SETTINGS ---------- */
+ROUTES.settings = function(c){
+  const d = Store.get();
+  c.innerHTML = `
+    <div class="page-title"><div><h1>${t("settings.title")}</h1><div class="sub">${t("settings.sub")}</div></div></div>
+    <div class="grid cols-2">
+      <div class="card"><div class="card-head"><h3>${t("settings.language")} & ${t("settings.theme")}</h3></div><div class="card-body">
+        <div class="field mb-12"><label>${t("settings.language")}</label><select id="s_lang"><option value="en" ${d.settings.lang==="en"?"selected":""}>English</option><option value="ar" ${d.settings.lang==="ar"?"selected":""}>العربية</option></select></div>
+        <div class="field mb-12"><label>${t("settings.theme")}</label><select id="s_theme"><option value="light" ${d.settings.theme==="light"?"selected":""}>Light</option><option value="dark" ${d.settings.theme==="dark"?"selected":""}>Dark</option></select></div>
+      </div></div>
+      <div class="card"><div class="card-head"><h3>${t("settings.company")}</h3></div><div class="card-body">
+        <div class="field mb-12"><label>${t("settings.company")} EN</label><input id="s_co_en" value="${esc(d.settings.company?.en||"")}"/></div>
+        <div class="field mb-12"><label>${t("settings.company")} AR</label><input id="s_co_ar" value="${esc(d.settings.company?.ar||"")}"/></div>
+        <div class="field"><label>${t("settings.printHeader")}</label><input id="s_ph" value="${esc(d.settings.printHeader||"")}"/></div>
+      </div></div>
+      <div class="card"><div class="card-head"><h3>${t("settings.data")}</h3></div><div class="card-body">
+        <div class="row mb-12">
+          <button class="btn btn-primary" id="backupBtn">💾 ${t("settings.backup")}</button>
+          <label class="btn btn-ghost" style="cursor:pointer">⬆ ${t("settings.restore")}<input type="file" id="restoreFile" accept="application/json" style="display:none"/></label>
+        </div>
+        <div class="row mb-12">
+          <button class="btn btn-ghost" id="clearSample">🧹 ${t("settings.clear")}</button>
+          <button class="btn btn-danger" id="resetAll">⚠ ${t("settings.resetAll")}</button>
+        </div>
+        <div class="small muted">${t("settings.data")}: ${fmtNum(d.models.length)} models, ${fmtNum(d.faultTypes.length)} faults, ${fmtNum(d.diagnoses.length)} diagnoses</div>
+      </div></div>
+      <div class="card"><div class="card-head"><h3>${t("settings.statusList")}</h3></div><div class="card-body">
+        <div class="chip-list">${["pending","under","waiting","repaired","replaced","unrepairable"].map(s=>`<span class="badge ${s}">${t("status."+s)}</span>`).join("")}</div>
+        <div class="small muted mt-8">Status list is fixed for system integrity.</div>
+      </div></div>
+    </div>
+  `;
+  byId("s_lang").onchange = e=>{ d.settings.lang=e.target.value; Store.save(); applyI18n(); routeTo(currentRoute); toast(t("settings.saved"),"success"); };
+  byId("s_theme").onchange = e=>{ d.settings.theme=e.target.value; Store.save(); applyTheme(); toast(t("settings.saved"),"success"); };
+  byId("s_co_en").oninput = e=>{ d.settings.company.en=e.target.value; Store.save(); };
+  byId("s_co_ar").oninput = e=>{ d.settings.company.ar=e.target.value; Store.save(); };
+  byId("s_ph").oninput = e=>{ d.settings.printHeader=e.target.value; Store.save(); };
+  byId("backupBtn").onclick = ()=>{
+    const blob = new Blob([JSON.stringify(d,null,2)],{type:"application/json"});
+    const a = document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`daltexit-backup-${today()}.json`; a.click();
+    toast(t("toast.exported"),"success");
+  };
+  byId("restoreFile").onchange = e=>{
+    const f = e.target.files[0]; if(!f) return;
+    const r = new FileReader();
+    r.onload = ev=>{
+      try{
+        const data = JSON.parse(ev.target.result);
+        if(!data || !data.models || !data.diagnoses){ toast(t("settings.invalid"),"error"); return; }
+        Store.set(data);
+        applyI18n(); applyTheme();
+        routeTo(currentRoute);
+        toast(t("settings.restored"),"success");
+      }catch(err){ toast(t("settings.invalid"),"error"); }
+    };
+    r.readAsText(f);
+  };
+  byId("clearSample").onclick = ()=>{
+    confirmDialog(t("confirm.delete"),()=>{
+      // Clear only sample data: keep settings, keep user-added items by marking
+      // Simplest: reset to empty data but preserve settings
+      const s = d.settings;
+      Store.set(Object.assign(defaultData(),{settings:s,models:[],faultTypes:[],diagnoses:[],customers:[],technicians:[],parts:[],maintenance:[],checklists:[],firmware:[],errorDict:[],kb:[],audit:[]}));
+      routeTo(currentRoute);
+      toast(t("toast.deleted"),"success");
+    });
+  };
+  byId("resetAll").onclick = ()=>{
+    confirmDialog(t("settings.resetWarn"),()=>{
+      Store.set(defaultData());
+      applyI18n(); applyTheme();
+      routeTo(currentRoute);
+      toast(t("toast.done"),"success");
+    });
+  };
+};
+
+/* ================== 10. GLOBAL SEARCH ================== */
+function globalSearch(q){
+  if(!q) return [];
+  const d = Store.get();
+  const lq = q.toLowerCase();
+  const out = [];
+  d.models.forEach(m=>{ if((m.name+" "+(m.series||"")).toLowerCase().includes(lq)) out.push({type:"model",label:m.name,route:"models",id:m.id}); });
+  d.faultTypes.forEach(f=>{ if((tb(f.name)+" "+(tb(f.symptoms)||"")).toLowerCase().includes(lq)) out.push({type:"fault",label:tb(f.name),route:"faults",id:f.id}); });
+  d.diagnoses.forEach(r=>{ if((r.serial+" "+(r.errorCode||"")).toLowerCase().includes(lq)) out.push({type:"diag",label:r.serial+" • "+(r.errorCode||""),route:"diagnosis",id:r.id}); });
+  (d.kb||[]).forEach(a=>{ if((tb(a.title)+" "+(a.errorCodes||[]).join(" ")).toLowerCase().includes(lq)) out.push({type:"kb",label:tb(a.title),route:"kb",id:a.id}); });
+  (d.errorDict||[]).forEach(e=>{ if((e.code+" "+tb(e.meaning)).toLowerCase().includes(lq)) out.push({type:"err",label:e.code+" — "+tb(e.meaning),route:"kb"}); });
+  return out.slice(0,20);
+}
+function showSearchResults(q){
+  const results = globalSearch(q);
+  // Simple inline dropdown
+  let dd = document.getElementById("searchDD");
+  if(!dd){
+    dd = document.createElement("div");
+    dd.id = "searchDD";
+    dd.style.cssText = "position:absolute;top:100%;inset-inline-start:0;inset-inline-end:0;margin-top:6px;background:var(--bg-elev);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-lg);z-index:60;max-height:360px;overflow:auto";
+    byId("globalSearch").parentElement.style.position = "relative";
+    byId("globalSearch").parentElement.appendChild(dd);
+  }
+  if(!q){ dd.style.display="none"; return; }
+  if(!results.length){ dd.innerHTML = `<div class="empty"><h4>${t("common.noResults")}</h4></div>`; dd.style.display="block"; return; }
+  const groups = {};
+  results.forEach(r=>{ (groups[r.type] = groups[r.type]||[]).push(r); });
+  const label = {model:t("nav.models"),fault:t("nav.faults"),diag:t("nav.diagnosis"),kb:t("nav.kb"),err:t("kb.errorDict")};
+  dd.innerHTML = Object.keys(groups).map(g=>`<div style="padding:8px 12px"><div class="small muted" style="text-transform:uppercase;letter-spacing:1px">${label[g]||g}</div>${groups[g].map(r=>`<div class="row" style="padding:6px 4px;border-radius:6px;cursor:pointer" data-route="${r.route}" data-id="${r.id||""}">${esc(r.label)}</div>`).join("")}</div>`).join("");
+  dd.style.display="block";
+  dd.querySelectorAll("[data-route]").forEach(el=>el.onclick=()=>{
+    routeTo(el.dataset.route);
+    dd.style.display="none";
+    byId("globalSearch").value="";
+  });
+}
+
+/* ================== 11. I18N / THEME APPLY ================== */
+function applyI18n(){
+  const d = Store.get();
+  const lang = d.settings.lang;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang==="ar" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-i18n]").forEach(el=>{ el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el=>{ el.placeholder = t(el.dataset.i18nPh); });
+  byId("langLabel").textContent = lang==="ar" ? "English" : "العربية";
+  renderNav();
+  setActiveNav(currentRoute);
+}
+function applyTheme(){
+  const d = Store.get();
+  document.documentElement.dataset.theme = d.settings.theme;
+  const icon = byId("themeIcon");
+  if(d.settings.theme==="dark"){
+    icon.innerHTML = `<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>`;
+  } else {
+    icon.innerHTML = `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>`;
+  }
+}
+
+/* ================== 12. NOTIFICATIONS ================== */
+function buildNotifications(){
+  const d = Store.get();
+  const items = [];
+  // Repeat failures
+  const serials = {};
+  d.diagnoses.forEach(r=>{ serials[r.serial]=(serials[r.serial]||0)+1; });
+  Object.entries(serials).forEach(([s,c])=>{ if(c>1) items.push({icon:"⚠",text:t("notif.repeat",{s}),kind:"warn"}); });
+  // Low stock
+  d.parts.forEach(p=>{ if(p.qty<=p.min) items.push({icon:"📦",text:t("notif.lowStock",{p:tb(p.name)}),kind:"warn"}); });
+  // Overdue maintenance
+  d.maintenance.forEach(m=>{ if(!m.done && m.due && m.due<today()) items.push({icon:"🛠",text:t("notif.overdue",{t:tb(m.task)}),kind:"error"}); });
+  // Long pending
+  d.diagnoses.forEach(r=>{
+    if(!["repaired","replaced"].includes(r.status) && r.dateReported){
+      const days = Math.floor((Date.now()-new Date(r.dateReported).getTime())/86400000);
+      if(days>14) items.push({icon:"⏰",text:t("notif.longPending",{s:r.serial,d:days}),kind:"warn"});
+    }
+  });
+  return items;
+}
+function showNotifications(){
+  const items = buildNotifications();
+  const body = items.length?items.map(i=>`<div class="row mb-8"><span style="font-size:18px">${i.icon}</span><span>${esc(i.text)}</span></div>`).join(""):`<div class="empty"><h4>${t("common.noData")}</h4></div>`;
+  openModal({title:t("notif.title"),body});
+}
+
+/* ================== 13. INIT ================== */
+function init(){
+  Store.load();
+  if(!Store.get()) Store.set(defaultData());
+  applyTheme();
+  applyI18n();
+  renderNav();
+  const k = location.hash.replace("#/","") || "dashboard";
+  routeTo(k);
+
+  // Header handlers
+  byId("langBtn").onclick = ()=>{
+    const d = Store.get();
+    d.settings.lang = d.settings.lang==="ar" ? "en" : "ar";
+    Store.save();
+    applyI18n();
+    routeTo(currentRoute);
+  };
+  byId("themeBtn").onclick = ()=>{
+    const d = Store.get();
+    d.settings.theme = d.settings.theme==="light" ? "dark" : "light";
+    Store.save();
+    applyTheme();
+    routeTo(currentRoute);
+  };
+  byId("menuBtn").onclick = ()=>byId("sidebar").classList.toggle("open");
+  byId("notifBtn").onclick = showNotifications;
+  byId("globalSearch").oninput = e=>showSearchResults(e.target.value.trim());
+  byId("globalSearch").onblur = ()=>setTimeout(()=>{ const dd=byId("searchDD"); if(dd) dd.style.display="none"; },200);
+  byId("drawerBackdrop").onclick = closeDrawer;
+  byId("modalBackdrop").onclick = e=>{ if(e.target===byId("modalBackdrop")) closeModal(); };
+
+  // Keyboard shortcuts
+  document.addEventListener("keydown",e=>{
+    if(e.target.tagName==="INPUT" || e.target.tagName==="TEXTAREA" || e.target.tagName==="SELECT") return;
+    if(e.key==="/"){ e.preventDefault(); byId("globalSearch").focus(); }
+    if(e.key==="Escape"){ closeModal(); closeDrawer(); }
+  });
+
+  // Storage info
+  function updateStorageInfo(){
+    try{
+      const size = new Blob([localStorage.getItem(STORAGE_KEY)||""]).size;
+      byId("storageInfo").textContent = (size/1024).toFixed(1)+" KB";
+    }catch(e){}
+  }
+  updateStorageInfo();
+  setInterval(updateStorageInfo, 5000);
+}
+init();
+</script>
+</body>
+</html>
